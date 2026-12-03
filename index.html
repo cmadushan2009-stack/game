@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ගැහැණු - පිරිමි - මල් - පළතුරු (P2P Multiplayer)</title>
-    <!-- PeerJS Library for Pure WebRTC P2P Connection -->
+    <!-- PeerJS Library -->
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
@@ -35,7 +35,6 @@
             flex-direction: column;
         }
 
-        /* Header & Status Bar */
         header {
             background: var(--primary);
             color: white;
@@ -72,7 +71,6 @@
             50% { opacity: 0.4; }
         }
 
-        /* Main Container */
         .container {
             max-width: 1200px;
             width: 100%;
@@ -81,7 +79,6 @@
             flex: 1;
         }
 
-        /* Lobby Screen */
         #lobby-screen {
             max-width: 450px;
             margin: 3rem auto;
@@ -152,7 +149,6 @@
         }
         .divider span { padding: 0 10px; font-size: 0.85rem; }
 
-        /* Game Layout */
         #game-screen {
             display: none;
             grid-template-columns: 1fr 320px;
@@ -172,7 +168,6 @@
             box-shadow: 0 2px 4px rgba(0,0,0,0.05);
         }
 
-        /* Game Top Controls */
         .game-header {
             display: flex;
             justify-content: space-between;
@@ -214,7 +209,6 @@
             border: 2px solid var(--danger);
         }
 
-        /* Table Styles */
         .table-responsive {
             overflow-x: auto;
         }
@@ -250,7 +244,6 @@
             font-weight: 600;
         }
 
-        /* Score & Results */
         .result-badge {
             display: inline-block;
             padding: 2px 6px;
@@ -276,7 +269,6 @@
         .score-item { text-align: center; }
         .score-val { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
 
-        /* Chat Box */
         .chat-container {
             display: flex;
             flex-direction: column;
@@ -476,12 +468,10 @@
     </div>
 
     <script>
-        // Sinhala Letters Pool
         const SINHALA_LETTERS = ['අ', 'ආ', 'ඉ', 'උ', 'එ', 'ක', 'ග', 'ච', 'ජ', 'ත', 'ද', 'න', 'ප', 'බ', 'ම', 'ය', 'ර', 'ල', 'ව', 'ස', 'හ'];
         const CATEGORIES = ['girl', 'boy', 'flower', 'fruit', 'animal', 'city'];
-        const APP_PREFIX = 'gpmp-sl-p2p-'; // Unique namespace for PeerJS IDs
+        const APP_PREFIX = 'gpmp-sl-p2p-v2-';
 
-        // Game State Variables
         let peer = null;
         let conn = null;
         let isHost = false;
@@ -495,7 +485,7 @@
         let oppTotalScore = 0;
 
         let timerInterval = null;
-        let timeLeft = 240; // 4 minutes in seconds
+        let timeLeft = 240;
         let roundActive = false;
         let iPressedOK = false;
         let oppPressedOK = false;
@@ -523,7 +513,13 @@
             roomId = Math.floor(10000 + Math.random() * 90000).toString();
             showLoading('Room ID සාදමින් පවතී...');
 
-            peer = new Peer(APP_PREFIX + roomId);
+            // Reliable PeerJS Configuration using public cloud server
+            peer = new Peer(APP_PREFIX + roomId, {
+                host: '0.peerjs.com',
+                port: 443,
+                secure: true,
+                debug: 1
+            });
 
             peer.on('open', (id) => {
                 hideLoading();
@@ -534,7 +530,7 @@
 
             peer.on('connection', (connection) => {
                 if (conn && conn.open) {
-                    connection.close(); // Allow only 1 opponent
+                    connection.close();
                     return;
                 }
                 conn = connection;
@@ -559,7 +555,12 @@
             roomId = inputRoomId;
             showLoading('Room එකට සම්බන්ධ වෙමින් පවතී...');
 
-            peer = new Peer(); // Auto-generate ID for Guest
+            peer = new Peer({
+                host: '0.peerjs.com',
+                port: 443,
+                secure: true,
+                debug: 1
+            });
 
             peer.on('open', () => {
                 conn = peer.connect(APP_PREFIX + roomId, { reliable: true });
@@ -568,7 +569,7 @@
 
             peer.on('error', (err) => {
                 hideLoading();
-                alert('Room එක සොයාගත නොහැකි විය. අංකය පරීක්ෂා කර නැවත උත්සාහ කරන්න.');
+                alert('Room එක සොයාගත නොහැකි විය. අංකය සහ අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න.');
             });
         }
 
@@ -579,7 +580,6 @@
                 if (!isHost) {
                     enterGameScreen();
                 }
-                // Exchange Names
                 sendData({ type: 'HELLO', name: myName });
                 startHeartbeat();
                 setOpponentStatus('online', `${oppName} (Online)`);
@@ -632,7 +632,7 @@
             sendData({ type: 'TYPING' });
         }
 
-        // 5. HANDLE INCOMING P2P MESSAGES
+        // 5. HANDLE INCOMING MESSAGES
         function handleIncomingData(data) {
             switch (data.type) {
                 case 'HELLO':
@@ -650,7 +650,6 @@
                     break;
 
                 case 'PING':
-                    // Heartbeat received
                     break;
 
                 case 'TYPING':
@@ -677,7 +676,7 @@
                     if (iPressedOK) {
                         endRound();
                     } else if (timeLeft > 60) {
-                        timeLeft = 60; // Reduce timer to 1 minute
+                        timeLeft = 60;
                         updateTimerDisplay();
                         addSystemMessage('කාලය මිනිත්තු 1කට අඩු විය!');
                     }
@@ -708,13 +707,12 @@
             iPressedOK = false;
             oppPressedOK = false;
             oppAnswers = null;
-            timeLeft = 240; // 4 minutes
+            timeLeft = 240;
 
             document.getElementById('current-letter').innerText = currentLetter;
             document.getElementById('round-number').innerText = roundNumber;
             if (isHost) document.getElementById('pick-letter-btn').disabled = true;
 
-            // Reset inputs & opponent cells
             CATEGORIES.forEach(cat => {
                 const input = document.getElementById(`in-${cat}`);
                 input.value = '';
@@ -755,7 +753,6 @@
             if (!roundActive || iPressedOK) return;
 
             const myAns = getMyAnswers();
-            // Check if all 6 are filled
             const allFilled = CATEGORIES.every(cat => myAns[cat].length > 0);
             if (!allFilled) {
                 return alert('OK එබීමට පෙර කොටු 6 ම පිරවිය යුතුය!');
@@ -799,7 +796,7 @@
             }
         }
 
-        // 7. AUTO SCORING SYSTEM
+        // 7. AUTO SCORING
         function calculateScores() {
             const myAns = getMyAnswers();
             let myRoundScore = 0;
@@ -832,7 +829,6 @@
                 myRoundScore += myPts;
                 oppRoundScore += oppPts;
 
-                // Display Opponent's Answer & Both Scores in Table
                 const oppCell = document.getElementById(`opp-${cat}`);
                 oppCell.innerHTML = `
                     <span>${theirs || '(හිස්)'}</span>
@@ -873,6 +869,7 @@
         function addSystemMessage(text) {
             const box = document.getElementById('chat-messages');
             const div = document.createElement('div');
+            div.className.add = 'msg';
             div.className = 'msg system';
             div.innerText = text;
             box.appendChild(div);
