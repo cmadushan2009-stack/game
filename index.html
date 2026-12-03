@@ -231,11 +231,17 @@
             color: var(--primary);
         }
 
+        /* Mobile Optimized Column Widths: My Input larger, Opponent smaller */
+        .col-category { width: 20%; }
+        .col-my-answer { width: 45%; }
+        .col-opp-answer { width: 35%; }
+
         td input {
             width: 100%;
             padding: 0.5rem;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
+            font-size: 1rem;
         }
 
         td input:disabled {
@@ -244,13 +250,19 @@
             font-weight: 600;
         }
 
+        .rejected-word {
+            text-decoration: line-through;
+            color: var(--danger);
+            background-color: #fee2e2;
+        }
+
         .result-badge {
             display: inline-block;
             padding: 2px 6px;
             border-radius: 4px;
-            font-size: 0.8rem;
+            font-size: 0.75rem;
             font-weight: bold;
-            margin-left: 5px;
+            margin-left: 3px;
         }
         .score-10 { background: #d1fae5; color: #065f46; }
         .score-5 { background: #fef3c7; color: #92400e; }
@@ -272,7 +284,7 @@
         .chat-container {
             display: flex;
             flex-direction: column;
-            height: 500px;
+            height: 400px;
         }
 
         .chat-messages {
@@ -348,7 +360,7 @@
 
     <header>
         <div>
-            <h2 style="font-size: 1.2rem;">ගැහැණු • පිරිමි • මල් • පළතුරු</h2>
+            <h2 style="font-size: 1.1rem;">ගැහැණු • පිරිමි • මල් • පළතුරු</h2>
             <small id="room-display" style="opacity: 0.9;">MQTT Multiplayer</small>
         </div>
         <div class="status-badge" id="opponent-status-bar" style="display: none;">
@@ -399,7 +411,7 @@
                     <div class="letter-box">
                         <div>
                             <div style="font-size: 0.85rem; color: #4b5563;">තෝරාගත් අකුර:</div>
-                            <button id="pick-letter-btn" class="btn btn-warning" style="padding: 4px 10px; font-size: 0.85rem; margin-top: 4px; display: none;" onclick="startNewRound()">අකුරක් තෝරන්න</button>
+                            <button id="pick-letter-btn" class="btn btn-warning" style="padding: 6px 12px; font-size: 0.9rem; margin-top: 4px; display: none;" onclick="requestStartRound()">Game Start</button>
                         </div>
                         <div class="current-letter" id="current-letter">?</div>
                     </div>
@@ -411,41 +423,41 @@
                     <table>
                         <thead>
                             <tr>
-                                <th style="width: 22%;">වර්ගය (Category)</th>
-                                <th style="width: 39%;">ඔබේ පිළිතුර</th>
-                                <th style="width: 39%;">ප්‍රතිවාදියාගේ පිළිතුර</th>
+                                <th class="col-category">වර්ගය</th>
+                                <th class="col-my-answer">ඔබේ පිළිතුර</th>
+                                <th class="col-opp-answer">ප්‍රතිවාදියා (Long press to review)</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
                                 <td><strong>ගැහැණු</strong></td>
-                                <td><input type="text" id="in-girl" class="game-input" disabled oninput="handleTyping()"></td>
-                                <td id="opp-girl">-</td>
+                                <td><input type="text" id="in-girl" disabled oninput="handleTyping()"></td>
+                                <td id="opp-cell-girl" class="opp-ans-cell" data-cat="girl">-</td>
                             </tr>
                             <tr>
                                 <td><strong>පිරිමි</strong></td>
-                                <td><input type="text" id="in-boy" class="game-input" disabled oninput="handleTyping()"></td>
-                                <td id="opp-boy">-</td>
+                                <td><input type="text" id="in-boy" disabled oninput="handleTyping()"></td>
+                                <td id="opp-cell-boy" class="opp-ans-cell" data-cat="boy">-</td>
                             </tr>
                             <tr>
                                 <td><strong>මල්</strong></td>
-                                <td><input type="text" id="in-flower" class="game-input" disabled oninput="handleTyping()"></td>
-                                <td id="opp-flower">-</td>
+                                <td><input type="text" id="in-flower" disabled oninput="handleTyping()"></td>
+                                <td id="opp-cell-flower" class="opp-ans-cell" data-cat="flower">-</td>
                             </tr>
                             <tr>
                                 <td><strong>පළතුරු</strong></td>
-                                <td><input type="text" id="in-fruit" class="game-input" disabled oninput="handleTyping()"></td>
-                                <td id="opp-fruit">-</td>
+                                <td><input type="text" id="in-fruit" disabled oninput="handleTyping()"></td>
+                                <td id="opp-cell-fruit" class="opp-ans-cell" data-cat="fruit">-</td>
                             </tr>
                             <tr>
                                 <td><strong>සත්තු</strong></td>
-                                <td><input type="text" id="in-animal" class="game-input" disabled oninput="handleTyping()"></td>
-                                <td id="opp-animal">-</td>
+                                <td><input type="text" id="in-animal" disabled oninput="handleTyping()"></td>
+                                <td id="opp-cell-animal" class="opp-ans-cell" data-cat="animal">-</td>
                             </tr>
                             <tr>
                                 <td><strong>නගර</strong></td>
-                                <td><input type="text" id="in-city" class="game-input" disabled oninput="handleTyping()"></td>
-                                <td id="opp-city">-</td>
+                                <td><input type="text" id="in-city" disabled oninput="handleTyping()"></td>
+                                <td id="opp-cell-city" class="opp-ans-cell" data-cat="city">-</td>
                             </tr>
                         </tbody>
                     </table>
@@ -456,7 +468,7 @@
 
             <!-- Right Side: Live Chat -->
             <div class="card chat-container">
-                <h4 style="margin-bottom: 0.8rem; color: var(--primary);">සජීවී කතාබහ (Live Chat)</h4>
+                <h4 style="margin-bottom: 0.8rem; color: var(--primary);">സජීවී කතාබහ (Live Chat)</h4>
                 <div class="chat-messages" id="chat-messages"></div>
                 <div class="chat-input-area">
                     <input type="text" id="chat-input" placeholder="පණිවිඩයක් ලියන්න..." onkeypress="if(event.key==='Enter') sendChat()">
@@ -467,7 +479,7 @@
     </div>
 
     <script>
-        const SINHALA_LETTERS = ['අ', 'ආ', 'ඉ', 'උ', 'එ', 'ක', 'ග', 'ච', 'ජ', 'ත', 'ද', 'න', 'ප', 'බ', 'ම', 'ය', 'ර', 'ල', 'ව', 'ස', 'හ'];
+        const ALL_LETTERS = ['අ', 'ආ', 'ඉ', 'උ', 'එ', 'ක', 'ග', 'ච', 'ජ', 'ත', 'ද', 'න', 'ප', 'බ', 'ම', 'ය', 'ර', 'ල', 'ව', 'ස', 'හ'];
         const CATEGORIES = ['girl', 'boy', 'flower', 'fruit', 'animal', 'city'];
         
         const MQTT_BROKER = 'wss://broker.emqx.io:8084/mqtt';
@@ -477,10 +489,13 @@
         let myName = '';
         let oppName = 'ප්‍රතිවාදියා';
 
+        let usedLetters = [];
         let currentLetter = '';
         let roundNumber = 0;
         let myTotalScore = 0;
         let oppTotalScore = 0;
+
+        let nextTurnHost = true; // Alternating turn for starting round
 
         let timerInterval = null;
         let timeLeft = 240;
@@ -488,6 +503,7 @@
         let iPressedOK = false;
         let oppPressedOK = false;
         let oppAnswers = null;
+        let myRejectedStatus = {}; // track rejected categories
 
         let typingTimeout = null;
         let heartbeatInterval = null;
@@ -520,7 +536,7 @@
 
             client.on('error', (err) => {
                 hideLoading();
-                alert('සම්බන්ධතා දෝෂයකි. කරුණාකර අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න.');
+                alert('සම්බන්ධතා දෝෂයකි.');
             });
 
             client.on('message', (topic, payload) => {
@@ -545,7 +561,7 @@
                     if (!err) {
                         enterGameScreen();
                         document.getElementById('pick-letter-btn').style.display = 'inline-block';
-                        addSystemMessage(`Room ID: ${roomId} සාදන ලදී. මිතුරාට මෙම අංකය දෙන්න.`);
+                        addSystemMessage(`Room ID: ${roomId} සාදන ලදී.`);
                         startHeartbeat();
                     }
                 });
@@ -557,7 +573,7 @@
             const inputRoomId = document.getElementById('join-room-id').value.trim();
 
             if (!myName) return alert('කරුණාකර ඔබේ නම ඇතුළත් කරන්න!');
-            if (inputRoomId.length !== 5) return alert('නිවැරදි අංක 5ක Room ID එකක් ඇතුළත් කරන්න!');
+            if (inputRoomId.length !== 5) return alert('නිවැරදි Room ID එකක් දෙන්න!');
 
             isHost = false;
             roomId = inputRoomId;
@@ -587,6 +603,7 @@
             document.getElementById('opponent-status-bar').style.display = 'flex';
             document.getElementById('room-display').innerText = `Room ID: ${roomId} (${isHost ? 'Host' : 'Guest'})`;
             document.getElementById('my-name-label').innerText = myName;
+            setupLongPressHandlers();
         }
 
         function startHeartbeat() {
@@ -643,7 +660,8 @@
                     break;
 
                 case 'START_ROUND':
-                    setupRoundUI(data.letter, data.round);
+                    usedLetters = data.usedLetters;
+                    setupRoundUI(data.letter, data.round, data.nextTurnHost);
                     break;
 
                 case 'PLAYER_OK':
@@ -664,35 +682,67 @@
                     oppAnswers = data.answers;
                     calculateScores();
                     break;
+
+                case 'SCORE_UPDATE':
+                    // Sync scores if adjusted
+                    break;
             }
         }
 
-        function startNewRound() {
-            if (!isHost) return;
-            const randomLetter = SINHALA_LETTERS[Math.floor(Math.random() * SINHALA_LETTERS.length)];
+        function requestStartRound() {
+            // Check if it's my turn to start
+            const myTurnToStart = (isHost && nextTurnHost) || (!isHost && !nextTurnHost);
+            if (!myTurnToStart) {
+                return alert('මෙම වටය ආරම්භ කිරීමට ඇත්තේ ප්‍රතිවාදියාගේ වාරයයි!');
+            }
+
+            // Pick unused letter
+            const availableLetters = ALL_LETTERS.filter(l => !usedLetters.includes(l));
+            if (availableLetters.length === 0) {
+                return alert('සියලුම අකුරු අවසන් වී ඇත!');
+            }
+
+            const randomLetter = availableLetters[Math.floor(Math.random() * availableLetters.length)];
+            usedLetters.push(randomLetter);
             roundNumber++;
-            sendData({ type: 'START_ROUND', letter: randomLetter, round: roundNumber });
-            setupRoundUI(randomLetter, roundNumber);
+            nextTurnHost = !nextTurnHost; // alternate turn
+
+            sendData({ 
+                type: 'START_ROUND', 
+                letter: randomLetter, 
+                round: roundNumber, 
+                usedLetters: usedLetters,
+                nextTurnHost: nextTurnHost
+            });
+            setupRoundUI(randomLetter, roundNumber, nextTurnHost);
         }
 
-        function setupRoundUI(letter, round) {
+        function setupRoundUI(letter, round, turnHost) {
             currentLetter = letter;
             roundNumber = round;
+            nextTurnHost = turnHost;
             roundActive = true;
             iPressedOK = false;
             oppPressedOK = false;
             oppAnswers = null;
+            myRejectedStatus = {};
             timeLeft = 240;
 
             document.getElementById('current-letter').innerText = currentLetter;
             document.getElementById('round-number').innerText = roundNumber;
-            if (isHost) document.getElementById('pick-letter-btn').disabled = true;
+            
+            // Toggle Game Start button based on turn
+            const myTurnToStart = (isHost && nextTurnHost) || (!isHost && !nextTurnHost);
+            const btn = document.getElementById('pick-letter-btn');
+            btn.style.display = 'inline-block';
+            btn.innerText = myTurnToStart ? 'Game Start' : `ප්‍රතිවාදියාගේ වාරය (${oppName})`;
+            btn.disabled = !myTurnToStart;
 
             CATEGORIES.forEach(cat => {
                 const input = document.getElementById(`in-${cat}`);
                 input.value = '';
                 input.disabled = false;
-                document.getElementById(`opp-${cat}`).innerHTML = '-';
+                document.getElementById(`opp-cell-${cat}`).innerHTML = '-';
             });
 
             document.getElementById('ok-btn').disabled = false;
@@ -744,7 +794,7 @@
             } else if (timeLeft > 60) {
                 timeLeft = 60;
                 updateTimerDisplay();
-                addSystemMessage('ඔබ OK එබූ නිසා ඉතිරි කාලය මිනිත්තු 1කට අඩු විය!');
+                addSystemMessage('ඔබ OK එබූ නිසා කාලය මිනිත්තු 1කට අඩු විය!');
             }
         }
 
@@ -761,8 +811,7 @@
             clearInterval(timerInterval);
             lockInputs();
             document.getElementById('ok-btn').innerText = 'වටය අවසන්!';
-            if (isHost) document.getElementById('pick-letter-btn').disabled = false;
-
+            
             const myAns = getMyAnswers();
             sendData({ type: 'FINAL_ANSWERS', answers: myAns });
 
@@ -771,14 +820,12 @@
             }
         }
 
-        // Singlish to Sinhala normalization mapping for auto matching
         function normalizeWord(word) {
             if (!word) return '';
             let w = word.toLowerCase().trim();
             const map = {
                 'amara': 'අමර', 'amal': 'අමල්', 'nimal': 'නිමල්', 'sunil': 'සුනිල්',
-                'kamal': 'කමල්', 'kumari': 'කුමාරි', 'mala': 'මල්', 'latha': 'ලතා',
-                'nimali': 'නිමාලි', 'sunila': 'සුනිලා'
+                'kamal': 'කමල්', 'kumari': 'කුමාරි', 'mala': 'මල්', 'latha': 'ලතා'
             };
             return map[w] || w;
         }
@@ -796,7 +843,7 @@
                 const theirsNorm = normalizeWord(theirs);
 
                 const myValid = mine.startsWith(currentLetter) || mineNorm.startsWith(currentLetter);
-                const oppValid = theirs.startsWith(currentLetter) || theirsNorm.startsWith(currentLetter);
+                let oppValid = (theirs.startsWith(currentLetter) || theirsNorm.startsWith(currentLetter)) && !myRejectedStatus[cat];
 
                 let myPts = 0;
                 let oppPts = 0;
@@ -818,11 +865,12 @@
                 myRoundScore += myPts;
                 oppRoundScore += oppPts;
 
-                const oppCell = document.getElementById(`opp-${cat}`);
+                const oppCell = document.getElementById(`opp-cell-${cat}`);
+                const wordClass = myRejectedStatus[cat] ? 'rejected-word' : '';
                 oppCell.innerHTML = `
-                    <span>${theirs || '(හිස්)'}</span>
+                    <span class="${wordClass}">${theirs || '(හිස්)'}</span>
                     <span class="result-badge score-${oppPts}">+${oppPts}</span>
-                    <div style="font-size:0.75rem; color:#4f46e5; margin-top:2px;">ඔබට: +${myPts}</div>
+                    <div style="font-size:0.7rem; color:#4f46e5;">ඔබට: +${myPts}</div>
                 `;
             });
 
@@ -833,6 +881,45 @@
             document.getElementById('opp-total-score').innerText = oppTotalScore;
 
             addSystemMessage(`වටයේ ලකුණු -> ඔබ: ${myRoundScore} | ${oppName}: ${oppRoundScore}`);
+        }
+
+        // Long Press Handler to Reject/Review Opponent Answer (Hold for 5 seconds)
+        function setupLongPressHandlers() {
+            const cells = document.querySelectorAll('.opp-ans-cell');
+            cells.forEach(cell => {
+                let pressTimer = null;
+                const cat = cell.getAttribute('data-cat');
+
+                const startPress = (e) => {
+                    if (roundActive) return; // Only when round is ended
+                    pressTimer = setTimeout(() => {
+                        showRejectPrompt(cat);
+                    }, 5000); // 5 seconds
+                };
+
+                const cancelPress = () => {
+                    clearTimeout(pressTimer);
+                };
+
+                cell.addEventListener('mousedown', startPress);
+                cell.addEventListener('touchstart', startPress);
+
+                cell.addEventListener('mouseup', cancelPress);
+                cell.addEventListener('mouseleave', cancelPress);
+                cell.addEventListener('touchend', cancelPress);
+            });
+        }
+
+        function showRejectPrompt(cat) {
+            const action = confirm(`ප්‍රතිවාදියාගේ "${cat}" පිළිතුර ප්‍රතික්ෂේප කර ලකුණු වෙනස් කිරීමට අවශ්‍යද? OK ඔබන්න.`);
+            if (action) {
+                const scoreChoice = prompt('මෙම පිළිතුරට දිය යුතු ලකුණු තෝරන්න: 0 හෝ 5 හෝ 10', '0');
+                if (scoreChoice !== null) {
+                    myRejectedStatus[cat] = true;
+                    calculateScores(); // Recalculate scores with rejection
+                    addSystemMessage(`ඔබ ප්‍රතිවාදියාගේ ${cat} පිළිතුර සමාලෝචනය කර ලකුණු වෙනස් කළා.`);
+                }
+            }
         }
 
         function sendChat() {
