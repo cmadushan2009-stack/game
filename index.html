@@ -184,6 +184,13 @@
             align-items: center;
             justify-content: center;
             border-radius: 10px;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.1s, background-color 0.2s;
+        }
+        .current-letter:active {
+            transform: scale(0.95);
+            background-color: var(--primary-hover);
         }
 
         .timer-box {
@@ -398,6 +405,18 @@
         </div>
     </div>
 
+    <!-- CONFIRM CHANGE LETTER MODAL (Long Press) -->
+    <div id="confirm-change-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h3 style="color: var(--primary); margin-bottom: 1rem;">අකුර වෙනස් කිරීම</h3>
+            <p id="confirm-change-text" style="margin-bottom: 1.5rem; font-size: 1rem; line-height: 1.5;"></p>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-secondary" onclick="confirmChangeLetter()">එකඟයි (Confirm)</button>
+                <button class="btn btn-danger" onclick="declineChangeLetter()">ප්‍රතික්ෂේප කරන්න</button>
+            </div>
+        </div>
+    </div>
+
     <!-- GAME OVER / FINAL SCOREBOARD MODAL -->
     <div id="gameover-screen" class="modal-overlay">
         <div class="modal-card">
@@ -474,7 +493,7 @@
                 <div class="game-header">
                     <div class="letter-box">
                         <div style="display: flex; flex-direction: column; gap: 4px;">
-                            <div style="font-size: 0.85rem; color: #4b5563;">තෝරාගත් අකුර:</div>
+                            <div style="font-size: 0.85rem; color: #4b5563;">තෝරාගත් අකුර (Hold 5s to Change):</div>
                             <div id="start-controls" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                                 <select id="total-rounds-select" style="padding: 4px; font-size: 0.85rem; width: 110px;">
                                     <option value="3">වට 3ක්</option>
@@ -484,7 +503,8 @@
                                 <button id="pick-letter-btn" class="btn btn-warning" style="padding: 6px 12px; font-size: 0.9rem; width: auto;" onclick="requestStartRound()">ක්‍රීඩාව අරඹන්න</button>
                             </div>
                         </div>
-                        <div class="current-letter" id="current-letter">?</div>
+                        <!-- Current letter box with long-press support -->
+                        <div class="current-letter" id="current-letter" title="තත්පර 5ක් ඔබාගෙන සිටීමෙන් අකුර මාරු කළ හැක">?</div>
                     </div>
 
                     <div class="timer-box" id="timer-display">04:00</div>
@@ -536,7 +556,7 @@
 
                 <div style="display: flex; gap: 10px;">
                     <button id="ok-btn" class="btn btn-primary" style="flex: 2;" disabled onclick="pressOK()">හරි (OK)</button>
-                    <button id="end-early-btn" class="btn btn-warning" style="flex: 1; display: none;" onclick="requestEndEarly()">මැදදී ඉවර කරන්න</button>
+                    <button id="end-early-btn" class="btn btn-warning" style="flex: 1; display: none;" onclick="requestEndEarly()">ක්‍රීඩාව මැදදී අවසන් කරන්න</button>
                 </div>
             </div>
 
@@ -575,6 +595,9 @@
         let nextTurnHost = true;
         let waitingForStartConfirm = false;
         let pendingRoundData = null;
+        
+        let waitingForChangeConfirm = false;
+        let pendingChangeLetter = '';
 
         let timerInterval = null;
         let timeLeft = 240;
@@ -697,6 +720,7 @@
             document.getElementById('room-display').innerText = `කාමරය: ${roomName} (${isHost ? 'Host' : 'Guest'})`;
             document.getElementById('my-name-label').innerText = myName;
             setupLongPressHandlers();
+            setupLetterLongPressHandler();
         }
 
         function startHeartbeat() {
@@ -828,6 +852,28 @@
                     alert(`${oppName} වටය ආරම්භ කිරීම ප්‍රතික්ෂේප කළා.`);
                     break;
 
+                case 'REQUEST_CHANGE_LETTER':
+                    pendingChangeLetter = data.letter;
+                    document.getElementById('confirm-change-text').innerText = `${oppName} විසින් වත්මන් අකුර වෙනුවට නව අකුරක් ("${data.letter}") ලබා ගැනීමට ඉල්ලා ඇත. ඔබ එකඟද?`;
+                    document.getElementById('confirm-change-modal').style.display = 'flex';
+                    break;
+
+                case 'CONFIRM_CHANGE_LETTER':
+                    waitingForChangeConfirm = false;
+                    currentLetter = data.letter;
+                    document.getElementById('current-letter').innerText = currentLetter;
+                    // Restart timer from beginning (240 seconds)
+                    timeLeft = 240;
+                    updateTimerDisplay();
+                    addSystemMessage(`අකුර "${currentLetter}" ලෙස වෙනස් කරන ලදී! ටයිමරය නැවත මුල සිට ආරම්භ විය.`);
+                    showNotification(`අකුර "${currentLetter}" ලෙස වෙනස් විය!`);
+                    break;
+
+                case 'DECLINE_CHANGE_LETTER':
+                    waitingForChangeConfirm = false;
+                    alert(`${oppName} අකුර වෙනස් කිරීම ප්‍රතික්ෂේප කළා.`);
+                    break;
+
                 case 'PLAYER_OK':
                     oppPressedOK = true;
                     oppAnswers = data.answers;
@@ -845,7 +891,6 @@
 
                 case 'FINAL_ANSWERS':
                     oppAnswers = data.answers;
-                    // Ensure we evaluate scores correctly once both answers are available
                     calculateScores();
                     break;
 
@@ -857,14 +902,76 @@
 
                 case 'END_EARLY_REQUEST':
                     oppRequestedEndEarly = true;
-                    addSystemMessage(`${oppName} වටය මැදදී අවසන් කිරීමට ඉල්ලා ඇත.`);
+                    addSystemMessage(`${oppName} ක්‍රීඩාව මැදදී අවසන් කිරීමට ඉල්ලා ඇත.`);
                     if (myRequestedEndEarly) {
-                        forceEndRound();
+                        forceEndGameEarly();
                     } else {
-                        document.getElementById('end-early-btn').innerText = 'මැදදී ඉවර කිරීමට එකඟයි (Confirmed)';
+                        document.getElementById('end-early-btn').innerText = 'ක්‍රීඩාව ඉවර කිරීමට එකඟයි (Confirmed)';
                     }
                     break;
             }
+        }
+
+        // Letter Long Press Handler (Hold for 5 seconds on Current Letter Box to Change Letter)
+        function setupLetterLongPressHandler() {
+            const letterBox = document.getElementById('current-letter');
+            let pressTimer = null;
+
+            const startPress = (e) => {
+                if (!roundActive || waitingForChangeConfirm) return;
+                pressTimer = setTimeout(() => {
+                    requestChangeLetter();
+                }, 5000); // 5 seconds
+            };
+
+            const cancelPress = () => {
+                clearTimeout(pressTimer);
+            };
+
+            letterBox.addEventListener('mousedown', startPress);
+            letterBox.addEventListener('touchstart', startPress);
+            letterBox.addEventListener('mouseup', cancelPress);
+            letterBox.addEventListener('mouseleave', cancelPress);
+            letterBox.addEventListener('touchend', cancelPress);
+        }
+
+        function requestChangeLetter() {
+            const availableLetters = ALL_LETTERS.filter(l => !usedLetters.includes(l));
+            if (availableLetters.length === 0) {
+                return alert('මාරු කිරීමට වෙනත් අකුරු නොමැත!');
+            }
+            const newLetter = availableLetters[Math.floor(Math.random() * availableLetters.length)];
+            usedLetters.push(newLetter);
+            
+            waitingForChangeConfirm = true;
+            addSystemMessage(`${oppName} වෙතින් අකුර "${newLetter}" ලෙස වෙනස් කිරීමට අනුමැතිය ඉල්ලා සිටියි...`);
+            sendData({ type: 'REQUEST_CHANGE_LETTER', letter: newLetter });
+            showNotification('அකුර වෙනස් කිරීමට ඉල්ලීම යැව්වා (Waiting)...');
+        }
+
+        function confirmChangeLetter() {
+            document.getElementById('confirm-change-modal').style.display = 'none';
+            if (!pendingChangeLetter) return;
+
+            usedLetters.push(pendingChangeLetter);
+            currentLetter = pendingChangeLetter;
+            document.getElementById('current-letter').innerText = currentLetter;
+            
+            // Restart timer from beginning
+            timeLeft = 240;
+            updateTimerDisplay();
+
+            sendData({ type: 'CONFIRM_CHANGE_LETTER', letter: currentLetter });
+            addSystemMessage(`අකුර "${currentLetter}" ලෙස වෙනස් කරන ලදී. ටයිමරය නැවත මුල සිට ආරම්භ විය.`);
+            showNotification(`අකුර "${currentLetter}" ලෙස වෙනස් විය!`);
+            pendingChangeLetter = '';
+        }
+
+        function declineChangeLetter() {
+            document.getElementById('confirm-change-modal').style.display = 'none';
+            pendingChangeLetter = '';
+            sendData({ type: 'DECLINE_CHANGE_LETTER' });
+            addSystemMessage('ඔබ අකුර වෙනස් කිරීම ප්‍රතික්ෂේප කළා.');
         }
 
         function requestStartRound() {
@@ -943,12 +1050,12 @@
             oppRejectedStatus = {};
             myRequestedEndEarly = false;
             oppRequestedEndEarly = false;
-            timeLeft = 240;
+            timeLeft = 240; // Full 4 minutes reset
 
             document.getElementById('current-letter').innerText = currentLetter;
             document.getElementById('round-display-num').innerText = `${roundNumber} / ${totalRounds}`;
             document.getElementById('end-early-btn').style.display = 'inline-block';
-            document.getElementById('end-early-btn').innerText = 'මැදදී ඉවර කරන්න';
+            document.getElementById('end-early-btn').innerText = 'ක්‍රීඩාව මැදදී අවසන් කරන්න';
             
             updateStartButtonUI();
 
@@ -1017,21 +1124,28 @@
         }
 
         function requestEndEarly() {
-            if (!roundActive || myRequestedEndEarly) return;
+            if (myRequestedEndEarly) return;
             myRequestedEndEarly = true;
             document.getElementById('end-early-btn').innerText = 'ඉල්ලීම යැව්වා (Waiting)';
             sendData({ type: 'END_EARLY_REQUEST' });
-            addSystemMessage('ඔබ වටය මැදදී අවසන් කිරීමට ඉල්ලීමක් කළා.');
+            addSystemMessage('ඔබ සම්පූර්ණ ක්‍රීඩාවම මැදදී අවසන් කිරීමට ඉල්ලීමක් කළා.');
 
             if (oppRequestedEndEarly) {
-                forceEndRound();
+                forceEndGameEarly();
             }
         }
 
-        function forceEndRound() {
+        function forceEndGameEarly() {
             if (!roundActive) return;
-            addSystemMessage('දෙදෙනාගේ එකඟතාවයෙන් වටය මැදදී අවසන් විය.');
-            endRound();
+            addSystemMessage('දෙදෙනාගේ එකඟතාවයෙන් සම්පූර්ණ ක්‍රීඩාවම මැදදී අවසන් විය.');
+            roundActive = false;
+            clearInterval(timerInterval);
+            lockInputs();
+            
+            const myAns = getMyAnswers();
+            sendData({ type: 'FINAL_ANSWERS', answers: myAns });
+
+            setTimeout(showGameOverScreen, 1500);
         }
 
         function lockInputs() {
@@ -1068,7 +1182,7 @@
         }
 
         function calculateScores() {
-            if (!oppAnswers) return; // Wait until opponent answers are received
+            if (!oppAnswers) return;
 
             const myAns = getMyAnswers();
             let myRoundScore = 0;
@@ -1081,7 +1195,6 @@
                 const mineNorm = normalizeWord(mine);
                 const theirsNorm = normalizeWord(theirs);
 
-                // Check validity (must start with currentLetter)
                 const myValid = (mine.startsWith(currentLetter) || mineNorm.startsWith(currentLetter)) && !oppRejectedStatus[cat] && mine.length > 0;
                 let oppValid = (theirs.startsWith(currentLetter) || theirsNorm.startsWith(currentLetter)) && !myRejectedStatus[cat] && theirs.length > 0;
 
