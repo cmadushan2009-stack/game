@@ -80,30 +80,29 @@
         }
 
         #lobby-screen {
-            max-width: 450px;
-            margin: 3rem auto;
+            max-width: 480px;
+            margin: 2rem auto;
             background: var(--card);
             padding: 2rem;
             border-radius: 12px;
             box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
-            text-align: center;
         }
 
         .input-group {
-            margin-bottom: 1.2rem;
+            margin-bottom: 1.1rem;
             text-align: left;
         }
 
         label {
             display: block;
-            margin-bottom: 0.4rem;
+            margin-bottom: 0.3rem;
             font-weight: 600;
-            font-size: 0.95rem;
+            font-size: 0.9rem;
         }
 
-        input[type="text"], input[type="number"] {
+        input[type="text"], input[type="password"] {
             width: 100%;
-            padding: 0.75rem;
+            padding: 0.7rem;
             border: 1px solid var(--border);
             border-radius: 8px;
             font-size: 1rem;
@@ -136,7 +135,7 @@
         .btn:disabled { background: #9ca3af; cursor: not-allowed; }
 
         .divider {
-            margin: 1.5rem 0;
+            margin: 1.2rem 0;
             display: flex;
             align-items: center;
             text-align: center;
@@ -221,7 +220,7 @@
 
         th, td {
             border: 1px solid var(--border);
-            padding: 0.75rem;
+            padding: 0.6rem;
             text-align: left;
         }
 
@@ -229,19 +228,20 @@
             background-color: #f8fafc;
             font-weight: 700;
             color: var(--primary);
+            font-size: 0.9rem;
         }
 
-        /* Mobile Optimized Column Widths: My Input larger, Opponent smaller */
-        .col-category { width: 20%; }
-        .col-my-answer { width: 45%; }
-        .col-opp-answer { width: 35%; }
+        /* Mobile Layout: My Input larger (55%), Opponent smaller (30%) */
+        .col-category { width: 15%; font-size: 0.85rem; }
+        .col-my-answer { width: 55%; }
+        .col-opp-answer { width: 30%; }
 
         td input {
             width: 100%;
             padding: 0.5rem;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
-            font-size: 1rem;
+            font-size: 0.95rem;
         }
 
         td input:disabled {
@@ -258,11 +258,11 @@
 
         .result-badge {
             display: inline-block;
-            padding: 2px 6px;
+            padding: 2px 5px;
             border-radius: 4px;
-            font-size: 0.75rem;
+            font-size: 0.7rem;
             font-weight: bold;
-            margin-left: 3px;
+            margin-left: 2px;
         }
         .score-10 { background: #d1fae5; color: #065f46; }
         .score-5 { background: #fef3c7; color: #92400e; }
@@ -279,12 +279,12 @@
         }
 
         .score-item { text-align: center; }
-        .score-val { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+        .score-val { font-size: 1.4rem; font-weight: 700; color: var(--primary); }
 
         .chat-container {
             display: flex;
             flex-direction: column;
-            height: 400px;
+            height: 380px;
         }
 
         .chat-messages {
@@ -372,20 +372,24 @@
     <div class="container">
         <!-- LOBBY SCREEN -->
         <div id="lobby-screen">
-            <h3 style="margin-bottom: 1.5rem; color: var(--primary);">ක්‍රීඩාවට පිවිසෙන්න</h3>
+            <h3 style="margin-bottom: 1.2rem; color: var(--primary); text-align: center;">ක්‍රීඩාවට පිවිසෙන්න</h3>
+            
             <div class="input-group">
-                <label>ඔබේ නම (Your Name):</label>
+                <label>ඔබේ නම (Name):</label>
                 <input type="text" id="player-name" placeholder="උදා: කසුන්" maxlength="15">
             </div>
 
-            <button class="btn btn-primary" onclick="createRoom()">නව Room එකක් සාදන්න (Host)</button>
-
-            <div class="divider"><span>හෝ (OR)</span></div>
+            <div class="input-group">
+                <label>Room Name:</label>
+                <input type="text" id="room-name-input" placeholder="උදා: room123">
+            </div>
 
             <div class="input-group">
-                <label>අංක 5ක Room ID එක ඇතුළත් කරන්න:</label>
-                <input type="number" id="join-room-id" placeholder="උදා: 48291">
+                <label>Password:</label>
+                <input type="password" id="room-pass-input" placeholder="මුරපදය ඇතුළත් කරන්න">
             </div>
+
+            <button class="btn btn-primary" style="margin-bottom: 0.8rem;" onclick="createRoom()">නව Room එකක් සාදන්න (Host)</button>
             <button class="btn btn-secondary" onclick="joinRoom()">Room එකට Join වන්න (Guest)</button>
         </div>
 
@@ -425,7 +429,7 @@
                             <tr>
                                 <th class="col-category">වර්ගය</th>
                                 <th class="col-my-answer">ඔබේ පිළිතුර</th>
-                                <th class="col-opp-answer">ප්‍රතිවාදියා (Long press to review)</th>
+                                <th class="col-opp-answer">ප්‍රතිවාදියා (Hold 5s)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -484,7 +488,8 @@
         
         const MQTT_BROKER = 'wss://broker.emqx.io:8084/mqtt';
         let client = null;
-        let roomId = '';
+        let roomName = '';
+        let roomPass = '';
         let isHost = false;
         let myName = '';
         let oppName = 'ප්‍රතිවාදියා';
@@ -495,7 +500,7 @@
         let myTotalScore = 0;
         let oppTotalScore = 0;
 
-        let nextTurnHost = true; // Alternating turn for starting round
+        let nextTurnHost = true; // Turn alternating
 
         let timerInterval = null;
         let timeLeft = 240;
@@ -503,7 +508,7 @@
         let iPressedOK = false;
         let oppPressedOK = false;
         let oppAnswers = null;
-        let myRejectedStatus = {}; // track rejected categories
+        let myRejectedStatus = {};
 
         let typingTimeout = null;
         let heartbeatInterval = null;
@@ -551,17 +556,21 @@
 
         function createRoom() {
             myName = document.getElementById('player-name').value.trim();
+            roomName = document.getElementById('room-name-input').value.trim();
+            roomPass = document.getElementById('room-pass-input').value.trim();
+
             if (!myName) return alert('කරුණාකර ඔබේ නම ඇතුළත් කරන්න!');
+            if (!roomName) return alert('කරුණාකර Room Name එකක් ඇතුළත් කරන්න!');
+            if (!roomPass) return alert('කරුණාකර Password එකක් ඇතුළත් කරන්න!');
 
             isHost = true;
-            roomId = Math.floor(10000 + Math.random() * 90000).toString();
 
             connectMQTT(() => {
-                client.subscribe(`gpmp/room/${roomId}`, (err) => {
+                client.subscribe(`gpmp/room/${roomName}`, (err) => {
                     if (!err) {
                         enterGameScreen();
                         document.getElementById('pick-letter-btn').style.display = 'inline-block';
-                        addSystemMessage(`Room ID: ${roomId} සාදන ලදී.`);
+                        addSystemMessage(`Room "${roomName}" සාදන ලදී.`);
                         startHeartbeat();
                     }
                 });
@@ -570,21 +579,19 @@
 
         function joinRoom() {
             myName = document.getElementById('player-name').value.trim();
-            const inputRoomId = document.getElementById('join-room-id').value.trim();
+            roomName = document.getElementById('room-name-input').value.trim();
+            roomPass = document.getElementById('room-pass-input').value.trim();
 
             if (!myName) return alert('කරුණාකර ඔබේ නම ඇතුළත් කරන්න!');
-            if (inputRoomId.length !== 5) return alert('නිවැරදි Room ID එකක් දෙන්න!');
+            if (!roomName) return alert('කරුණාකර Room Name එකක් ඇතුළත් කරන්න!');
+            if (!roomPass) return alert('කරුණාකර Password එකක් ඇතුළත් කරන්න!');
 
             isHost = false;
-            roomId = inputRoomId;
 
             connectMQTT(() => {
-                client.subscribe(`gpmp/room/${roomId}`, (err) => {
+                client.subscribe(`gpmp/room/${roomName}`, (err) => {
                     if (!err) {
-                        enterGameScreen();
-                        sendData({ type: 'HELLO', name: myName });
-                        startHeartbeat();
-                        addSystemMessage(`Room ${roomId} වෙත සම්බන්ධ විය!`);
+                        sendData({ type: 'JOIN_REQUEST', name: myName, password: roomPass });
                     }
                 });
             });
@@ -593,7 +600,7 @@
         function sendData(payload) {
             if (client && client.connected) {
                 payload.sender = myName;
-                client.publish(`gpmp/room/${roomId}`, JSON.stringify(payload));
+                client.publish(`gpmp/room/${roomName}`, JSON.stringify(payload));
             }
         }
 
@@ -601,7 +608,7 @@
             document.getElementById('lobby-screen').style.display = 'none';
             document.getElementById('game-screen').style.display = 'grid';
             document.getElementById('opponent-status-bar').style.display = 'flex';
-            document.getElementById('room-display').innerText = `Room ID: ${roomId} (${isHost ? 'Host' : 'Guest'})`;
+            document.getElementById('room-display').innerText = `Room: ${roomName} (${isHost ? 'Host' : 'Guest'})`;
             document.getElementById('my-name-label').innerText = myName;
             setupLongPressHandlers();
         }
@@ -630,12 +637,44 @@
 
         function handleIncomingData(data) {
             switch (data.type) {
+                case 'JOIN_REQUEST':
+                    if (isHost) {
+                        if (data.password === roomPass) {
+                            sendData({ type: 'JOIN_ACCEPT', name: myName });
+                            oppName = data.name;
+                            document.getElementById('opp-name-label').innerText = oppName;
+                            setOpponentStatus('online', `${oppName} (Online)`);
+                            addSystemMessage(`${oppName} Room එකට සම්බන්ධ විය!`);
+                        } else {
+                            sendData({ type: 'JOIN_REJECT' });
+                        }
+                    }
+                    break;
+
+                case 'JOIN_ACCEPT':
+                    if (!isHost) {
+                        oppName = data.name;
+                        enterGameScreen();
+                        setOpponentStatus('online', `${oppName} (Online)`);
+                        addSystemMessage(`Room එකට සාර්ථකව සම්බන්ධ විය!`);
+                        startHeartbeat();
+                    }
+                    break;
+
+                case 'JOIN_REJECT':
+                    if (!isHost) {
+                        alert('වැරදි Password එකක්! කරුණාකර නැවත උත්සාහ කරන්න.');
+                    }
+                    break;
+
                 case 'HELLO':
-                    oppName = data.name;
-                    document.getElementById('opp-name-label').innerText = oppName;
-                    setOpponentStatus('online', `${oppName} (Online)`);
-                    addSystemMessage(`${oppName} සම්බන්ධ විය!`);
-                    if (isHost) sendData({ type: 'HELLO_ACK', name: myName });
+                    if (isHost && data.password === roomPass) {
+                        oppName = data.name;
+                        document.getElementById('opp-name-label').innerText = oppName;
+                        setOpponentStatus('online', `${oppName} (Online)`);
+                        addSystemMessage(`${oppName} සම්බන්ධ විය!`);
+                        sendData({ type: 'HELLO_ACK', name: myName });
+                    }
                     break;
 
                 case 'HELLO_ACK':
@@ -682,21 +721,15 @@
                     oppAnswers = data.answers;
                     calculateScores();
                     break;
-
-                case 'SCORE_UPDATE':
-                    // Sync scores if adjusted
-                    break;
             }
         }
 
         function requestStartRound() {
-            // Check if it's my turn to start
             const myTurnToStart = (isHost && nextTurnHost) || (!isHost && !nextTurnHost);
             if (!myTurnToStart) {
                 return alert('මෙම වටය ආරම්භ කිරීමට ඇත්තේ ප්‍රතිවාදියාගේ වාරයයි!');
             }
 
-            // Pick unused letter
             const availableLetters = ALL_LETTERS.filter(l => !usedLetters.includes(l));
             if (availableLetters.length === 0) {
                 return alert('සියලුම අකුරු අවසන් වී ඇත!');
@@ -705,7 +738,7 @@
             const randomLetter = availableLetters[Math.floor(Math.random() * availableLetters.length)];
             usedLetters.push(randomLetter);
             roundNumber++;
-            nextTurnHost = !nextTurnHost; // alternate turn
+            nextTurnHost = !nextTurnHost;
 
             sendData({ 
                 type: 'START_ROUND', 
@@ -731,7 +764,6 @@
             document.getElementById('current-letter').innerText = currentLetter;
             document.getElementById('round-number').innerText = roundNumber;
             
-            // Toggle Game Start button based on turn
             const myTurnToStart = (isHost && nextTurnHost) || (!isHost && !nextTurnHost);
             const btn = document.getElementById('pick-letter-btn');
             btn.style.display = 'inline-block';
@@ -891,7 +923,7 @@
                 const cat = cell.getAttribute('data-cat');
 
                 const startPress = (e) => {
-                    if (roundActive) return; // Only when round is ended
+                    if (roundActive) return;
                     pressTimer = setTimeout(() => {
                         showRejectPrompt(cat);
                     }, 5000); // 5 seconds
@@ -903,7 +935,6 @@
 
                 cell.addEventListener('mousedown', startPress);
                 cell.addEventListener('touchstart', startPress);
-
                 cell.addEventListener('mouseup', cancelPress);
                 cell.addEventListener('mouseleave', cancelPress);
                 cell.addEventListener('touchend', cancelPress);
@@ -916,8 +947,8 @@
                 const scoreChoice = prompt('මෙම පිළිතුරට දිය යුතු ලකුණු තෝරන්න: 0 හෝ 5 හෝ 10', '0');
                 if (scoreChoice !== null) {
                     myRejectedStatus[cat] = true;
-                    calculateScores(); // Recalculate scores with rejection
-                    addSystemMessage(`ඔබ ප්‍රතිවාදියාගේ ${cat} පිළිතුර සමාලෝචනය කර ලකුණු වෙනස් කළා.`);
+                    calculateScores();
+                    addSystemMessage(`ඔබ ප්‍රතිවාදියාගේ ${cat} පිළිතුර සමාලෝචනය කළා.`);
                 }
             }
         }
