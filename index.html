@@ -470,7 +470,6 @@
         const SINHALA_LETTERS = ['අ', 'ආ', 'ඉ', 'උ', 'එ', 'ක', 'ග', 'ච', 'ජ', 'ත', 'ද', 'න', 'ප', 'බ', 'ම', 'ය', 'ර', 'ල', 'ව', 'ස', 'හ'];
         const CATEGORIES = ['girl', 'boy', 'flower', 'fruit', 'animal', 'city'];
         
-        // Reliable MQTT Broker
         const MQTT_BROKER = 'wss://broker.emqx.io:8084/mqtt';
         let client = null;
         let roomId = '';
@@ -527,7 +526,6 @@
             client.on('message', (topic, payload) => {
                 try {
                     const data = JSON.parse(payload.toString());
-                    // Ignore own messages
                     if (data.sender === myName && data.type !== 'PING') return;
                     lastHeartbeat = Date.now();
                     handleIncomingData(data);
@@ -773,6 +771,18 @@
             }
         }
 
+        // Singlish to Sinhala normalization mapping for auto matching
+        function normalizeWord(word) {
+            if (!word) return '';
+            let w = word.toLowerCase().trim();
+            const map = {
+                'amara': 'අමර', 'amal': 'අමල්', 'nimal': 'නිමල්', 'sunil': 'සුනිල්',
+                'kamal': 'කමල්', 'kumari': 'කුමාරි', 'mala': 'මල්', 'latha': 'ලතා',
+                'nimali': 'නිමාලි', 'sunila': 'සුනිලා'
+            };
+            return map[w] || w;
+        }
+
         function calculateScores() {
             const myAns = getMyAnswers();
             let myRoundScore = 0;
@@ -782,14 +792,17 @@
                 const mine = myAns[cat];
                 const theirs = oppAnswers[cat] || '';
 
-                const myValid = mine.startsWith(currentLetter);
-                const oppValid = theirs.startsWith(currentLetter);
+                const mineNorm = normalizeWord(mine);
+                const theirsNorm = normalizeWord(theirs);
+
+                const myValid = mine.startsWith(currentLetter) || mineNorm.startsWith(currentLetter);
+                const oppValid = theirs.startsWith(currentLetter) || theirsNorm.startsWith(currentLetter);
 
                 let myPts = 0;
                 let oppPts = 0;
 
                 if (myValid && oppValid) {
-                    if (mine === theirs) {
+                    if (mine === theirs || mineNorm === theirsNorm) {
                         myPts = 5;
                         oppPts = 5;
                     } else {
