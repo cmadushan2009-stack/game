@@ -133,21 +133,8 @@
         .btn-secondary { background: var(--secondary); }
         .btn-secondary:hover { background: #059669; }
         .btn-warning { background: var(--warning); color: #000; }
-        .btn:disabled { background: #9ca3af; cursor: not-allowed; }
-
-        .divider {
-            margin: 1.2rem 0;
-            display: flex;
-            align-items: center;
-            text-align: center;
-            color: #6b7280;
-        }
-        .divider::before, .divider::after {
-            content: '';
-            flex: 1;
-            border-bottom: 1px solid var(--border);
-        }
-        .divider span { padding: 0 10px; font-size: 0.85rem; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn:disabled { background: #9ca3af; cursor: not-allowed; opacity: 0.7; }
 
         #game-screen {
             display: none;
@@ -356,23 +343,23 @@
             text-align: center;
         }
 
-        /* Game Over Modal Screen */
-        #gameover-screen {
+        /* Modals */
+        .modal-overlay {
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(0,0,0,0.8);
+            background: rgba(0,0,0,0.75);
             z-index: 2000;
             justify-content: center;
             align-items: center;
             padding: 1rem;
         }
-        .gameover-card {
+        .modal-card {
             background: white;
-            padding: 2.5rem;
+            padding: 2rem;
             border-radius: 16px;
             text-align: center;
-            max-width: 450px;
+            max-width: 420px;
             width: 100%;
             box-shadow: 0 10px 25px rgba(0,0,0,0.3);
         }
@@ -399,9 +386,21 @@
         <div style="font-size: 1.2rem; font-weight: bold;" id="loading-text">සම්බන්ධ වෙමින් පවතී...</div>
     </div>
 
+    <!-- CONFIRM START ROUND MODAL -->
+    <div id="confirm-start-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h3 style="color: var(--primary); margin-bottom: 1rem;">වටය ආරම්භ කිරීමට අනුමත කරන්න</h3>
+            <p id="confirm-start-text" style="margin-bottom: 1.5rem; font-size: 1rem; line-height: 1.5;"></p>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-secondary" onclick="confirmStartRound()">එකඟයි (Confirm)</button>
+                <button class="btn btn-danger" onclick="declineStartRound()">ප්‍රතික්ෂේප කරන්න</button>
+            </div>
+        </div>
+    </div>
+
     <!-- GAME OVER / FINAL SCOREBOARD MODAL -->
-    <div id="gameover-screen">
-        <div class="gameover-card">
+    <div id="gameover-screen" class="modal-overlay">
+        <div class="modal-card">
             <h2 style="color: var(--primary); margin-bottom: 0.5rem; font-size: 1.8rem;">🏆 ක්‍රීඩාව අවසන්!</h2>
             <p id="winner-announcement" style="font-size: 1.2rem; font-weight: bold; margin-bottom: 1.5rem; color: #059669;"></p>
             <div style="background: #f8fafc; padding: 1rem; border-radius: 10px; margin-bottom: 1.5rem; display: flex; justify-content: space-around;">
@@ -431,7 +430,7 @@
     </header>
 
     <div class="container">
-        <!-- LOBBY SCREEN (Only Name, Room Name, Password) -->
+        <!-- LOBBY SCREEN -->
         <div id="lobby-screen">
             <h3 style="margin-bottom: 1.2rem; color: var(--primary); text-align: center;">ක්‍රීඩාවට පිවිසෙන්න</h3>
             
@@ -476,14 +475,13 @@
                     <div class="letter-box">
                         <div style="display: flex; flex-direction: column; gap: 4px;">
                             <div style="font-size: 0.85rem; color: #4b5563;">තෝරාගත් අකුර:</div>
-                            <!-- Round selection dropdown appears next to start button when it's turn to start -->
-                            <div id="start-controls" style="display: none; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                            <div id="start-controls" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                                 <select id="total-rounds-select" style="padding: 4px; font-size: 0.85rem; width: 110px;">
                                     <option value="3">වට 3ක්</option>
                                     <option value="5" selected>වට 5ක්</option>
                                     <option value="10">වට 10ක්</option>
                                 </select>
-                                <button id="pick-letter-btn" class="btn btn-warning" style="padding: 6px 12px; font-size: 0.9rem;" onclick="requestStartRound()">ක්‍රීඩාව අරඹන්න</button>
+                                <button id="pick-letter-btn" class="btn btn-warning" style="padding: 6px 12px; font-size: 0.9rem; width: auto;" onclick="requestStartRound()">ක්‍රීඩාව අරඹන්න</button>
                             </div>
                         </div>
                         <div class="current-letter" id="current-letter">?</div>
@@ -565,6 +563,7 @@
         let isHost = false;
         let myName = '';
         let oppName = 'ප්‍රතිවාදියා';
+        let oppConnected = false;
 
         let totalRounds = 5;
         let usedLetters = [];
@@ -574,6 +573,8 @@
         let oppTotalScore = 0;
 
         let nextTurnHost = true;
+        let waitingForStartConfirm = false;
+        let pendingRoundData = null;
 
         let timerInterval = null;
         let timeLeft = 240;
@@ -654,9 +655,8 @@
                 client.subscribe(`gpmp/room/${roomName}`, (err) => {
                     if (!err) {
                         enterGameScreen();
-                        document.getElementById('start-controls').style.display = 'flex';
-                        document.getElementById('total-rounds-select').style.display = 'inline-block';
-                        addSystemMessage(`කාමරය "${roomName}" සාදන ලදී.`);
+                        updateStartButtonUI();
+                        addSystemMessage(`කාමරය "${roomName}" සාදන ලදී. ප්‍රතිවාදියා සම්බන්ධ වන තෙක් රැඳී සිටින්න.`);
                         startHeartbeat();
                     }
                 });
@@ -721,17 +721,49 @@
             sendData({ type: 'TYPING' });
         }
 
+        function updateStartButtonUI() {
+            const btn = document.getElementById('pick-letter-btn');
+            const roundsSelect = document.getElementById('total-rounds-select');
+            const myTurnToStart = (isHost && nextTurnHost) || (!isHost && !nextTurnHost);
+
+            // Show rounds dropdown only to Host before Round 1 starts
+            if (isHost && roundNumber === 0 && !roundActive && !waitingForStartConfirm) {
+                roundsSelect.style.display = 'inline-block';
+            } else {
+                roundsSelect.style.display = 'none';
+            }
+
+            if (roundActive) {
+                btn.disabled = true;
+                btn.innerText = 'වටය ක්‍රියාත්මකයි...';
+            } else if (waitingForStartConfirm) {
+                btn.disabled = true;
+                btn.innerText = 'අනුමැතිය ලැබෙන තෙක් රැඳී සිටී...';
+            } else if (!oppConnected) {
+                btn.disabled = true;
+                btn.innerText = 'ප්‍රතිවාදියා එනතුරු රැඳී සිටී...';
+            } else if (myTurnToStart) {
+                btn.disabled = false;
+                btn.innerText = roundNumber === 0 ? 'ක්‍රීඩාව අරඹන්න' : 'ඊළඟ වටය අරඹන්න';
+            } else {
+                btn.disabled = true;
+                btn.innerText = `ප්‍රතිවාදියාගේ වාරය (${oppName})`;
+            }
+        }
+
         function handleIncomingData(data) {
             switch (data.type) {
                 case 'JOIN_REQUEST':
                     if (isHost) {
                         if (data.password === roomPass) {
-                            sendData({ type: 'JOIN_ACCEPT', name: myName, totalRounds: totalRounds });
+                            oppConnected = true;
                             oppName = data.name;
+                            sendData({ type: 'JOIN_ACCEPT', name: myName });
                             document.getElementById('opp-name-label').innerText = oppName;
                             setOpponentStatus('online', `${oppName} (ක්‍රියාකාරී)`);
                             addSystemMessage(`${oppName} කාමරයට සම්බන්ධ විය!`);
                             showNotification(`${oppName} කාමරයට පැමිණියා!`);
+                            updateStartButtonUI();
                         } else {
                             sendData({ type: 'JOIN_REJECT' });
                         }
@@ -740,13 +772,15 @@
 
                 case 'JOIN_ACCEPT':
                     if (!isHost) {
+                        oppConnected = true;
                         oppName = data.name;
-                        totalRounds = data.totalRounds;
                         enterGameScreen();
+                        document.getElementById('opp-name-label').innerText = oppName;
                         setOpponentStatus('online', `${oppName} (ක්‍රියාකාරී)`);
-                        addSystemMessage(`කාමරයට සාර්ථකව සම්බන්ධ විය! වට ගණන: ${totalRounds}`);
+                        addSystemMessage(`කාමරයට සාර්ථකව සම්බන්ධ විය!`);
                         showNotification('කාමරයට සාර්ථකව සම්බන්ධ විය!');
                         startHeartbeat();
+                        updateStartButtonUI();
                     }
                     break;
 
@@ -772,11 +806,29 @@
                     showNotification(`නව පණිවිඩයක් ලැබුණි!`);
                     break;
 
-                case 'START_ROUND':
+                case 'REQUEST_START_ROUND':
+                    // Opponent clicked start, asking for confirmation
+                    pendingRoundData = data;
+                    const msgText = data.round === 1 
+                        ? `${oppName} මුළු වට ${data.totalRounds}ක තරඟයක් ආරම්භ කිරීමට සූදානම්. ඔබ එකඟද?`
+                        : `${oppName} වටය ${data.round} ආරම්භ කිරීමට සූදානම්. ඔබ එකඟද?`;
+                    document.getElementById('confirm-start-text').innerText = msgText;
+                    document.getElementById('confirm-start-modal').style.display = 'flex';
+                    break;
+
+                case 'CONFIRM_START_ROUND':
+                    // Opponent confirmed, start the round!
+                    waitingForStartConfirm = false;
                     usedLetters = data.usedLetters;
-                    totalRounds = data.totalRounds || totalRounds;
+                    totalRounds = data.totalRounds;
                     setupRoundUI(data.letter, data.round, data.nextTurnHost);
                     showNotification(`වටය ${data.round} ආරම්භ විය! අකුර: "${data.letter}"`);
+                    break;
+
+                case 'DECLINE_START_ROUND':
+                    waitingForStartConfirm = false;
+                    updateStartButtonUI();
+                    alert(`${oppName} වටය ආරම්භ කිරීම ප්‍රතික්ෂේප කළා.`);
                     break;
 
                 case 'PLAYER_OK':
@@ -817,17 +869,17 @@
             }
         }
 
+        // Step 1: Requester clicks Start button
         function requestStartRound() {
+            if (roundActive || waitingForStartConfirm) return;
+
             const myTurnToStart = (isHost && nextTurnHost) || (!isHost && !nextTurnHost);
             if (!myTurnToStart) {
                 return alert('මෙම වටය ආරම්භ කිරීමට ඇත්තේ ප්‍රතිවාදියාගේ වාරයයි!');
             }
 
-            // Get selected total rounds from dropdown if round 1
             if (roundNumber === 0) {
                 totalRounds = parseInt(document.getElementById('total-rounds-select').value);
-                // Hide dropdown after round 1 starts so it's locked
-                document.getElementById('total-rounds-select').style.display = 'none';
             }
 
             const availableLetters = ALL_LETTERS.filter(l => !usedLetters.includes(l));
@@ -836,19 +888,51 @@
             }
 
             const randomLetter = availableLetters[Math.floor(Math.random() * availableLetters.length)];
-            usedLetters.push(randomLetter);
-            roundNumber++;
-            nextTurnHost = !nextTurnHost;
+            const nextUsed = [...usedLetters, randomLetter];
+            const nextRound = roundNumber + 1;
+            const upcomingTurnHost = !nextTurnHost;
+
+            waitingForStartConfirm = true;
+            updateStartButtonUI();
+            addSystemMessage(`වටය ${nextRound} ආරම්භ කිරීමට ${oppName} ගේ අනුමැතිය ඉල්ලා සිටියි...`);
 
             sendData({ 
-                type: 'START_ROUND', 
+                type: 'REQUEST_START_ROUND', 
                 letter: randomLetter, 
-                round: roundNumber, 
+                round: nextRound, 
+                usedLetters: nextUsed,
+                totalRounds: totalRounds,
+                nextTurnHost: upcomingTurnHost
+            });
+        }
+
+        // Step 2: Opponent confirms the start request
+        function confirmStartRound() {
+            document.getElementById('confirm-start-modal').style.display = 'none';
+            if (!pendingRoundData) return;
+
+            usedLetters = pendingRoundData.usedLetters;
+            totalRounds = pendingRoundData.totalRounds;
+
+            sendData({
+                type: 'CONFIRM_START_ROUND',
+                letter: pendingRoundData.letter,
+                round: pendingRoundData.round,
                 usedLetters: usedLetters,
                 totalRounds: totalRounds,
-                nextTurnHost: nextTurnHost
+                nextTurnHost: pendingRoundData.nextTurnHost
             });
-            setupRoundUI(randomLetter, roundNumber, nextTurnHost);
+
+            setupRoundUI(pendingRoundData.letter, pendingRoundData.round, pendingRoundData.nextTurnHost);
+            showNotification(`වටය ${pendingRoundData.round} ආරම්භ විය! අකුර: "${pendingRoundData.letter}"`);
+            pendingRoundData = null;
+        }
+
+        function declineStartRound() {
+            document.getElementById('confirm-start-modal').style.display = 'none';
+            pendingRoundData = null;
+            sendData({ type: 'DECLINE_START_ROUND' });
+            addSystemMessage('ඔබ වටය ආරම්භ කිරීම ප්‍රතික්ෂේප කළා.');
         }
 
         function setupRoundUI(letter, round, turnHost) {
@@ -870,22 +954,13 @@
             document.getElementById('end-early-btn').style.display = 'inline-block';
             document.getElementById('end-early-btn').innerText = 'මැදදී ඉවර කරන්න';
             
-            const myTurnToStart = (isHost && nextTurnHost) || (!isHost && !nextTurnHost);
-            const startControls = document.getElementById('start-controls');
-            startControls.style.display = 'flex';
-            
-            // Hide rounds dropdown after round 1 starts
-            if (roundNumber > 0) {
-                document.getElementById('total-rounds-select').style.display = 'none';
-            }
-
-            const btn = document.getElementById('pick-letter-btn');
-            btn.innerText = myTurnToStart ? 'ක්‍රීඩාව අරඹන්න (Start)' : `ප්‍රතිවාදියාගේ වාරය (${oppName})`;
-            btn.disabled = !myTurnToStart;
+            updateStartButtonUI(); // Disables start button while round is active
 
             CATEGORIES.forEach(cat => {
                 const input = document.getElementById(`in-${cat}`);
                 input.value = '';
+                input.style.textDecoration = 'none';
+                input.style.backgroundColor = 'white';
                 input.disabled = false;
                 document.getElementById(`opp-cell-${cat}`).innerHTML = '-';
             });
@@ -1055,11 +1130,8 @@
             if (roundNumber >= totalRounds) {
                 setTimeout(showGameOverScreen, 2000);
             } else {
-                const myTurnToStart = (isHost && nextTurnHost) || (!isHost && !nextTurnHost);
-                const btn = document.getElementById('pick-letter-btn');
-                document.getElementById('start-controls').style.display = 'flex';
-                btn.innerText = myTurnToStart ? 'ක්‍රීඩාව අරඹන්න (ඊළඟ වටය)' : `ප්‍රතිවාදියාගේ වාරය (${oppName})`;
-                btn.disabled = !myTurnToStart;
+                // Unlock start button for the next round's turn
+                updateStartButtonUI();
             }
         }
 
