@@ -726,7 +726,6 @@
             const roundsSelect = document.getElementById('total-rounds-select');
             const myTurnToStart = (isHost && nextTurnHost) || (!isHost && !nextTurnHost);
 
-            // Show rounds dropdown only to Host before Round 1 starts
             if (isHost && roundNumber === 0 && !roundActive && !waitingForStartConfirm) {
                 roundsSelect.style.display = 'inline-block';
             } else {
@@ -807,7 +806,6 @@
                     break;
 
                 case 'REQUEST_START_ROUND':
-                    // Opponent clicked start, asking for confirmation
                     pendingRoundData = data;
                     const msgText = data.round === 1 
                         ? `${oppName} මුළු වට ${data.totalRounds}ක තරඟයක් ආරම්භ කිරීමට සූදානම්. ඔබ එකඟද?`
@@ -817,7 +815,6 @@
                     break;
 
                 case 'CONFIRM_START_ROUND':
-                    // Opponent confirmed, start the round!
                     waitingForStartConfirm = false;
                     usedLetters = data.usedLetters;
                     totalRounds = data.totalRounds;
@@ -848,6 +845,7 @@
 
                 case 'FINAL_ANSWERS':
                     oppAnswers = data.answers;
+                    // Ensure we evaluate scores correctly once both answers are available
                     calculateScores();
                     break;
 
@@ -869,7 +867,6 @@
             }
         }
 
-        // Step 1: Requester clicks Start button
         function requestStartRound() {
             if (roundActive || waitingForStartConfirm) return;
 
@@ -906,7 +903,6 @@
             });
         }
 
-        // Step 2: Opponent confirms the start request
         function confirmStartRound() {
             document.getElementById('confirm-start-modal').style.display = 'none';
             if (!pendingRoundData) return;
@@ -954,7 +950,7 @@
             document.getElementById('end-early-btn').style.display = 'inline-block';
             document.getElementById('end-early-btn').innerText = 'මැදදී ඉවර කරන්න';
             
-            updateStartButtonUI(); // Disables start button while round is active
+            updateStartButtonUI();
 
             CATEGORIES.forEach(cat => {
                 const input = document.getElementById(`in-${cat}`);
@@ -1009,7 +1005,9 @@
 
             sendData({ type: 'PLAYER_OK', answers: myAns });
 
-            if (oppPressedOK) {
+            if (oppAnswers) {
+                calculateScores();
+            } else if (oppPressedOK) {
                 endRound();
             } else if (timeLeft > 60) {
                 timeLeft = 60;
@@ -1070,19 +1068,22 @@
         }
 
         function calculateScores() {
+            if (!oppAnswers) return; // Wait until opponent answers are received
+
             const myAns = getMyAnswers();
             let myRoundScore = 0;
             let oppRoundScore = 0;
 
             CATEGORIES.forEach(cat => {
-                const mine = myAns[cat];
+                const mine = myAns[cat] || '';
                 const theirs = oppAnswers[cat] || '';
 
                 const mineNorm = normalizeWord(mine);
                 const theirsNorm = normalizeWord(theirs);
 
-                const myValid = (mine.startsWith(currentLetter) || mineNorm.startsWith(currentLetter)) && !oppRejectedStatus[cat];
-                let oppValid = (theirs.startsWith(currentLetter) || theirsNorm.startsWith(currentLetter)) && !myRejectedStatus[cat];
+                // Check validity (must start with currentLetter)
+                const myValid = (mine.startsWith(currentLetter) || mineNorm.startsWith(currentLetter)) && !oppRejectedStatus[cat] && mine.length > 0;
+                let oppValid = (theirs.startsWith(currentLetter) || theirsNorm.startsWith(currentLetter)) && !myRejectedStatus[cat] && theirs.length > 0;
 
                 let myPts = 0;
                 let oppPts = 0;
@@ -1097,8 +1098,13 @@
                     }
                 } else if (myValid && !oppValid) {
                     myPts = 10;
+                    oppPts = 0;
                 } else if (!myValid && oppValid) {
+                    myPts = 0;
                     oppPts = 10;
+                } else {
+                    myPts = 0;
+                    oppPts = 0;
                 }
 
                 myRoundScore += myPts;
@@ -1130,7 +1136,6 @@
             if (roundNumber >= totalRounds) {
                 setTimeout(showGameOverScreen, 2000);
             } else {
-                // Unlock start button for the next round's turn
                 updateStartButtonUI();
             }
         }
