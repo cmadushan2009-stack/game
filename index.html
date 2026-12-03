@@ -18,7 +18,6 @@
             flex-direction: column;
             align-items: center;
         }
-        /* Top Status Bar */
         .status-header {
             width: 100%;
             max-width: 960px;
@@ -43,7 +42,6 @@
             align-items: center;
             gap: 6px;
         }
-        /* Main Layout Wrapper */
         .main-wrapper {
             display: flex;
             gap: 20px;
@@ -95,13 +93,14 @@
             font-weight: bold;
             border-radius: 8px;
             cursor: pointer;
-            margin: 10px 4px;
+            margin: 8px 4px;
             transition: 0.2s;
         }
         button:hover { background-color: #7bed9f; }
         button:disabled { background-color: #747d8c; cursor: not-allowed; }
         .btn-blue { background-color: #3742fa; color: white; }
         .btn-blue:hover { background-color: #5352ed; }
+        .btn-orange { background-color: #ffa502; color: #111; padding: 8px 15px; font-size: 14px; }
         
         .top-bar {
             display: flex;
@@ -142,7 +141,6 @@
         }
         .hidden { display: none !important; }
         
-        /* Chart / Table Styles */
         table {
             width: 100%;
             border-collapse: collapse;
@@ -151,11 +149,7 @@
             border-radius: 8px;
             overflow: hidden;
         }
-        th, td { 
-            border: 1px solid #57606f; 
-            padding: 8px 10px; 
-            text-align: center; 
-        }
+        th, td { border: 1px solid #57606f; padding: 8px 10px; text-align: center; }
         th { background-color: #ff4757; color: #fff; }
         .input-table td:first-child {
             font-weight: bold;
@@ -189,7 +183,6 @@
             margin-bottom: 10px;
             font-size: 0.9rem;
         }
-        /* Chat Styles */
         .chat-header {
             border-bottom: 1px solid #444;
             padding-bottom: 8px;
@@ -214,42 +207,16 @@
             font-size: 0.92rem;
             word-wrap: break-word;
         }
-        .msg-me {
-            background-color: #3742fa;
-            align-self: flex-end;
-            border-bottom-right-radius: 2px;
-        }
-        .msg-opp {
-            background-color: #2f3542;
-            align-self: flex-start;
-            border-bottom-left-radius: 2px;
-        }
-        .msg-sender {
-            font-size: 0.72rem;
-            color: #ccc;
-            display: block;
-            margin-bottom: 2px;
-        }
-        .chat-input-area {
-            display: flex;
-            gap: 5px;
-            margin-top: 10px;
-        }
-        .chat-input-area input {
-            flex: 1;
-            margin: 0;
-            text-align: left;
-            padding: 10px;
-        }
-        .chat-input-area button {
-            margin: 0;
-            padding: 10px 15px;
-        }
+        .msg-me { background-color: #3742fa; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .msg-opp { background-color: #2f3542; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .msg-sender { font-size: 0.72rem; color: #ccc; display: block; margin-bottom: 2px; }
+        .chat-input-area { display: flex; gap: 5px; margin-top: 10px; }
+        .chat-input-area input { flex: 1; margin: 0; text-align: left; padding: 10px; }
+        .chat-input-area button { margin: 0; padding: 10px 15px; }
     </style>
 </head>
 <body>
 
-<!-- Top Status Bar -->
 <div class="status-header">
     <div style="font-weight: bold; color: #fdbb2d; font-size: 1.05rem;">🌸 ගැහැණු - පිරිමි - මල් - පළතුරු - සත්තු - නගර</div>
     <div class="status-badge">
@@ -259,7 +226,6 @@
 </div>
 
 <div class="main-wrapper">
-    <!-- Left / Main Game Area -->
     <div class="game-panel">
         <p id="status-msg" style="color: #7bed9f; margin-top: 0;">යාළුවෙක් සමඟ Online සෙල්ලම් කරන්න!</p>
 
@@ -268,17 +234,18 @@
             <input type="text" id="player-name" placeholder="ඔබේ නම ඇතුළත් කරන්න" required>
             <hr style="border-color: #444; margin: 15px 0;">
             
-            <button onclick="createRoom()">නව Room එකක් සාදන්න (Host)</button>
+            <button id="create-btn" onclick="createRoom()">නව Room එකක් සාදන්න (Host)</button>
             <div id="room-code-display" class="hidden" style="margin: 15px 0; background: #2f3542; padding: 15px; border-radius: 10px;">
                 <p style="margin:0;">මෙම කේතය (Room ID) ඔබේ යාළුවාට යවන්න:</p>
-                <h2 id="my-room-id" style="color: #fdbb2d; letter-spacing: 3px; margin: 10px 0;">...</h2>
-                <p style="font-size: 0.9rem; color: #ccc;">යාළුවා සම්බන්ධ වන තෙක් රැඳී සිටින්න...</p>
+                <h2 id="my-room-id" style="color: #fdbb2d; letter-spacing: 2px; margin: 10px 0; user-select: all;">...</h2>
+                <button class="btn-orange" onclick="copyRoomId()">📋 ID එක Copy කරන්න</button>
+                <p style="font-size: 0.9rem; color: #ccc; margin-bottom: 0;">යාළුවා සම්බන්ධ වන තෙක් රැඳී සිටින්න...</p>
             </div>
 
             <p>- හෝ -</p>
-            <input type="text" id="join-room-id" placeholder="යාළුවා එවූ Room ID එක දමන්න">
+            <input type="text" id="join-room-id" placeholder="යාළුවා එවූ Room ID එක Paste කරන්න">
             <br>
-            <button class="btn-blue" onclick="joinRoom()">Room එකට සම්බන්ධ වන්න (Join)</button>
+            <button id="join-btn" class="btn-blue" onclick="joinRoom()">Room එකට සම්බන්ධ වන්න (Join)</button>
         </div>
 
         <!-- Step 2: Game Screen -->
@@ -306,7 +273,6 @@
                     </div>
                 </div>
                 
-                <!-- 6-Category Chart / Table -->
                 <table class="input-table">
                     <thead>
                         <tr>
@@ -399,11 +365,30 @@
     let typingTimeout = null;
     let lastTypingSent = 0;
 
+    // Google STUN Servers configuration for reliable P2P connection on any network
+    const peerConfig = {
+        config: {
+            iceServers: [
+                { urls: 'stun:google.com' },
+                { urls: 'stun:google.com' },
+                { urls: 'stun:google.com' }
+            ]
+        }
+    };
+
     const inputIds = ['ans-girl', 'ans-boy', 'ans-flower', 'ans-fruit', 'ans-animal', 'ans-city'];
     const sinhalaLetters = ['අ', 'ආ', 'ඉ', 'උ', 'ක', 'ග', 'ච', 'ජ', 'ත', 'ද', 'න', 'ප', 'බ', 'ම', 'ය', 'ර', 'ල', 'ව', 'ස', 'හ'];
 
-    function generateShortId() {
-        return Math.random().toString(36).substring(2, 7).toUpperCase();
+    function generateRoomId() {
+        const rand = Math.floor(1000 + Math.random() * 9000);
+        return "SL-" + rand;
+    }
+
+    function copyRoomId() {
+        const idText = document.getElementById('my-room-id').innerText;
+        navigator.clipboard.writeText(idText).then(() => {
+            alert("Room ID එක Copy විය: " + idText);
+        });
     }
 
     function formatTime(seconds) {
@@ -451,13 +436,16 @@
         myName = nameInput;
         isHost = true;
 
-        const roomId = generateShortId();
-        peer = new Peer(roomId);
+        document.getElementById('create-btn').disabled = true;
+        document.getElementById('status-msg').innerText = "⏳ Server එකට සම්බන්ධ වෙමින් පවතී...";
+
+        const roomId = generateRoomId();
+        peer = new Peer(roomId, peerConfig);
 
         peer.on('open', (id) => {
             document.getElementById('room-code-display').classList.remove('hidden');
             document.getElementById('my-room-id').innerText = id;
-            document.getElementById('status-msg').innerText = "Room එක සූදානම්!";
+            document.getElementById('status-msg').innerText = "✅ Room එක සූදානම්! ID එක යාළුවාට යවන්න.";
         });
 
         peer.on('connection', (connection) => {
@@ -466,7 +454,12 @@
         });
 
         peer.on('error', (err) => {
-            alert("දෝෂයක් ඇති විය: " + err.type);
+            document.getElementById('create-btn').disabled = false;
+            if (err.type === 'unavailable-id') {
+                createRoom(); // Try another ID automatically
+            } else {
+                alert("සම්බන්ධතා දෝෂයකි (" + err.type + "). අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න.");
+            }
         });
     }
 
@@ -477,15 +470,21 @@
         
         myName = nameInput;
         isHost = false;
-        peer = new Peer();
+
+        document.getElementById('join-btn').disabled = true;
+        document.getElementById('status-msg').innerText = "⏳ යාළුවාගේ Room එකට සම්බන්ධ වෙමින් පවතී...";
+
+        peer = new Peer(peerConfig);
 
         peer.on('open', () => {
-            conn = peer.connect(joinId);
+            conn = peer.connect(joinId, { reliable: true });
             setupConnection();
         });
 
-        peer.on('error', () => {
-            alert("සම්බන්ධ වීමට නොහැකි විය. Room ID එක නිවැරදිදැයි බලන්න.");
+        peer.on('error', (err) => {
+            document.getElementById('join-btn').disabled = false;
+            document.getElementById('status-msg').innerText = "❌ සම්බන්ධ වීමට නොහැකි විය!";
+            alert("සම්බන්ධ වීමට නොහැකි විය. Room ID එක නිවැරදිදැයි සහ යාළුවා තවමත් Online සිටීදැයි බලන්න.");
         });
     }
 
