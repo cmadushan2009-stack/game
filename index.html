@@ -1693,10 +1693,8 @@ header {
                     break;
 
                 case 'PLAYER_OK':
-                    if (data.round && data.round !== roundNumber) break;
-                    // PLAYER_OK is only a readiness signal. Answers are revealed
-                    // exclusively through FINAL_ANSWERS after both players finish.
                     oppPressedOK = true;
+                    oppAnswers = data.answers;
                     addSystemMessage(`${oppName} පිළිතුරු සම්පූර්ණ කර හරි (OK) එබුවා!`);
                     showNotification(`${oppName} පිළිතුරු අවසන් කළා!`);
                     
@@ -1930,7 +1928,7 @@ header {
             lockInputs();
             document.getElementById('ok-btn').innerText = 'ප්‍රතිවාදියා වෙනුවෙන් රැඳී සිටී...';
 
-            sendData({ type: 'PLAYER_OK', round: roundNumber });
+            sendData({ type: 'PLAYER_OK', answers: myAns });
 
             if (oppAnswers) {
                 calculateScores();
@@ -2345,9 +2343,8 @@ header {
             iPressedOK = true;
             lockInputs();
             document.getElementById('ok-btn').textContent = 'ඔබේ පිළිතුරු යවා ඇත ✓';
-            sendData({ type: 'PLAYER_OK', round: roundNumber });
-            if (oppAnswers || oppPressedOK) {
-                // Both players have confirmed: finish immediately and reveal only now.
+            sendData({ type: 'PLAYER_OK', answers: myAns, round: roundNumber });
+            if (oppAnswers) {
                 endRound();
             } else if (timeLeft > 60) {
                 timeLeft = 60;
@@ -2678,8 +2675,7 @@ header {
                 'CONFIRM_START_ROUND', 'DECLINE_START_ROUND',
                 'REQUEST_CHANGE_LETTER', 'CONFIRM_CHANGE_LETTER',
                 'DECLINE_CHANGE_LETTER', 'PLAYER_OK', 'FINAL_ANSWERS',
-                'REJECT_NOTIFY', 'END_EARLY_REQUEST', 'SCORE_DECISION',
-                'PONG', 'STATE_SYNC_REQUEST', 'STATE_SYNC'
+                'REJECT_NOTIFY', 'END_EARLY_REQUEST', 'SCORE_DECISION'
             ]);
 
             const encoder = new TextEncoder();
@@ -2700,8 +2696,6 @@ header {
             let hostHandshakeBusy = false;
             let joinAccepted = false;
             let heartbeatWatchdog = null;
-            let guestHelloInterval = null;
-            let lastGuestHelloAt = 0;
             let handshakeAttempts = new Map();
             let pendingChallenges = new Map();
             let lastInboundTimes = [];
@@ -2875,13 +2869,7 @@ header {
                     clean.text = String(clean.text || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, MAX_CHAT_LENGTH);
                     if (!clean.text) return null;
                 }
-                // PLAYER_OK is deliberately a private, answer-free readiness signal.
-                // Only FINAL_ANSWERS may carry answer text after the round is finished.
-                if (clean.type === 'PLAYER_OK') {
-                    if (!Number.isInteger(clean.round) || clean.round < 1 || clean.round > 10) return null;
-                    if (Object.prototype.hasOwnProperty.call(clean, 'answers')) delete clean.answers;
-                }
-                if (clean.type === 'FINAL_ANSWERS') {
+                if (clean.type === 'PLAYER_OK' || clean.type === 'FINAL_ANSWERS') {
                     if (!clean.answers || typeof clean.answers !== 'object' || Array.isArray(clean.answers)) return null;
                     const answers = {};
                     for (const category of CATEGORIES) {
@@ -2889,7 +2877,7 @@ header {
                         answers[category] = String(value == null ? '' : value).slice(0, MAX_WORD_LENGTH);
                     }
                     clean.answers = answers;
-                    if (!Number.isInteger(clean.round) || clean.round < 1 || clean.round > 10) return null;
+                    if (clean.round !== undefined && (!Number.isInteger(clean.round) || clean.round < 1 || clean.round > 10)) return null;
                 }
                 if (clean.type === 'SCORE_DECISION') {
                     if (!CATEGORIES.includes(clean.cat) || ![0, 5, 10].includes(Number(clean.points))) return null;
@@ -2897,14 +2885,6 @@ header {
                     if (!Number.isInteger(clean.round)) return null;
                 }
                 if (clean.type === 'REJECT_NOTIFY' && !CATEGORIES.includes(clean.cat)) return null;
-                if (clean.type === 'PONG') {
-                    if (!Number.isFinite(clean.echoTs) || !Number.isFinite(clean.peerTs)) return null;
-                }
-                if (clean.type === 'STATE_SYNC') {
-                    if (!clean.state || typeof clean.state !== 'object' || Array.isArray(clean.state)) return null;
-                    if (JSON.stringify(clean.state).length > 10000) return null;
-                    if (!Number.isInteger(clean.state.roundNumber) || clean.state.roundNumber < 0 || clean.state.roundNumber > 10) return null;
-                }
                 if (clean.type === 'REQUEST_CHANGE_LETTER' || clean.type === 'CONFIRM_CHANGE_LETTER') {
                     if (!ALL_LETTERS.includes(clean.letter)) return null;
                 }
@@ -3063,7 +3043,6 @@ header {
                         document.getElementById('game-screen').dataset.joinNoticeShown = '1';
                     }
                     showNotification(`${oppName} සම්බන්ධ වුණා!`);
-                    setTimeout(() => sendData({ type: 'STATE_SYNC_REQUEST' }), 250);
                 } catch (error) {
                     console.warn('Secure room join failed:', error);
                     pendingChallenges.delete(packet.from);
@@ -3115,8 +3094,6 @@ header {
                 securePeerId = packet.from;
                 joinAccepted = true;
                 clearGuestHandshakeTimer();
-                if (guestHelloInterval) clearInterval(guestHelloInterval);
-                guestHelloInterval = null;
                 setConnectedOpponent(hostName);
                 hideLoading();
                 enterGameScreen();
@@ -3126,7 +3103,6 @@ header {
                 showNotification('කාමරයට සම්බන්ධ විය!');
                 startHeartbeat();
                 updateStartButtonUI();
-                setTimeout(() => sendData({ type: 'STATE_SYNC_REQUEST' }), 250);
             }
 
             async function handleSecurePacket(packet) {
@@ -3148,8 +3124,9 @@ header {
                             return;
                         case 'HOST_BUSY':
                             if (!isHost && packet.to === localPeerId) {
+                                clearGuestHandshakeTimer();
                                 hideLoading();
-                                showNotification('පැරණි සම්බන්ධතාවය අවසන් වනතුරු නැවත උත්සාහ කරමින්...');
+                                alert('මෙම කාමරයේ ක්‍රීඩකයන් දෙදෙනා දැනටමත් සම්බන්ධ වී ඇත.');
                             }
                             return;
                         case 'DATA':
@@ -3199,12 +3176,6 @@ header {
                             callback();
                         } else {
                             showNotification('සර්වර් සම්බන්ධතාවය නැවත ලබාගත්තා.');
-                            if (secureRoomTopic) {
-                                client.subscribe(secureRoomTopic, { qos: 0 }, () => {
-                                    if (!isHost && !securePeerId) startGuestHelloLoop();
-                                    else if (securePeerId) setTimeout(() => sendData({ type: 'STATE_SYNC_REQUEST' }), 300);
-                                });
-                            }
                         }
                     });
                     client.on('reconnect', () => showLoading('සම්බන්ධතාවය නැවත ලබාගනිමින්...'));
@@ -3238,42 +3209,11 @@ header {
                     .catch(error => console.warn('Secure send failed:', error));
             };
 
-            async function sendGuestHello() {
-                if (isHost || joinAccepted || securePeerId || !client || !client.connected || !secureRoomTopic) return;
-                const now = Date.now();
-                if (now - lastGuestHelloAt < 2600) return;
-                if (!pendingGuestNonce) pendingGuestNonce = toBase64Url(randomBytes(16));
-                lastGuestHelloAt = now;
-                try {
-                    await publishRaw({
-                        v: SECURE_PROTOCOL_VERSION, type: 'HELLO', from: localPeerId,
-                        name: safeName(myName), nonce: pendingGuestNonce
-                    });
-                } catch (_) {
-                    // The next retry will run after the broker connection returns.
-                }
-            }
-
-            function startGuestHelloLoop() {
-                if (isHost || joinAccepted || securePeerId) return;
-                if (guestHelloInterval) clearInterval(guestHelloInterval);
-                lastGuestHelloAt = 0;
-                void sendGuestHello();
-                setTimeout(() => {
-                    if (!joinAccepted && !securePeerId) hideLoading();
-                }, 9000);
-                guestHelloInterval = setInterval(() => { void sendGuestHello(); }, 3000);
-            }
-
             window.startHeartbeat = function() {
                 if (heartbeatInterval) clearInterval(heartbeatInterval);
                 if (heartbeatWatchdog) clearInterval(heartbeatWatchdog);
                 heartbeatInterval = setInterval(() => {
-                    if (securePeerId && sessionEncryptionKey) {
-                        sendData({ type: 'PING', clockTs: Date.now() });
-                    } else if (!isHost && !joinAccepted && client && client.connected) {
-                        void sendGuestHello();
-                    }
+                    if (securePeerId && sessionEncryptionKey) sendData({ type: 'PING' });
                 }, 2500);
                 heartbeatWatchdog = setInterval(() => {
                     if (!oppConnected || !securePeerId) return;
@@ -3283,15 +3223,9 @@ header {
                         securePeerName = '';
                         sessionEncryptionKey = null;
                         pendingChallenges.clear();
-                        joinAccepted = false;
-                        if (!isHost) {
-                            pendingGuestNonce = toBase64Url(randomBytes(16));
-                            lastGuestHelloAt = 0;
-                            startGuestHelloLoop();
-                        }
-                        setOpponentStatus('offline', 'ප්‍රතිවාදියාගේ සම්බන්ධතාවය නැති වී ඇත. ස්වයංක්‍රීයව නැවත සම්බන්ධ වෙමින්...');
+                        setOpponentStatus('offline', 'ප්‍රතිවාදියාගේ සම්බන්ධතාවය නැති වී ඇත. නැවත සම්බන්ධ වීමට කාමරයට පිවිසෙන්න.');
                         updateStartButtonUI();
-                        addSystemMessage('ප්‍රතිවාදියාගේ සම්බන්ධතාවය අහිමි විය. නැවත සම්බන්ධ වීමට ස්වයංක්‍රීයව උත්සාහ කරමින් පවතී.');
+                        addSystemMessage('ප්‍රතිවාදියාගේ සම්බන්ධතාවය අහිමි විය. නැවත කාමරයට සම්බන්ධ වීමට දෙදෙනාම නැවත පිවිසෙන්න.');
                     }
                 }, 4000);
             };
@@ -3367,7 +3301,15 @@ header {
                     document.getElementById('room-pass-input').value = '';
                     connectMQTT(() => subscribeSecureTopic(async () => {
                         showLoading('කාමරයේ මුරපදය තහවුරු කරමින්...');
-                        startGuestHelloLoop();
+                        await publishRaw({
+                            v: 2, type: 'HELLO', from: localPeerId,
+                            name: myName, nonce: pendingGuestNonce
+                        });
+                        clearGuestHandshakeTimer();
+                        guestHandshakeTimer = setTimeout(() => {
+                            hideLoading();
+                            alert('කාමරය හමු නොවීය හෝ මුරපදය නොගැළපේ. කාමර නම සහ Game මුරපදය නැවත පරීක්ෂා කරන්න.');
+                        }, 20000);
                     }));
                 } catch (error) {
                     hideLoading();
@@ -3487,558 +3429,6 @@ header {
                 passGroup.appendChild(hint);
             }
 
-        })();
-
-
-        /* ================================================================
-           RESUME + RECONNECT + CROSS-DEVICE STATE SYNC (v3)
-           Stores no password or encryption keys in browser storage.
-        ================================================================= */
-        (() => {
-            'use strict';
-            const RESUME_META_KEY = 'gpmp_resume_meta_v3';
-            const RESUME_PREFIX = 'gpmp_resume_v3:';
-            const RESUME_TTL_MS = 12 * 60 * 60 * 1000;
-            let activeResumeKey = '';
-            let cachedResume = null;
-            let resumeApplied = false;
-            let saveTimer = null;
-            let syncTimer = null;
-            let syncDebounce = null;
-            let lastPeerSnapshotAt = 0;
-            let roundDeadlineAt = 0;
-            let roundClockOwnerRole = '';
-            let pendingRoundDeadlineAt = 0;
-            let pendingRoundClockOwner = '';
-            let peerClockOffsetMs = 0;
-            let peerClockOffsetReady = false;
-
-            const currentRole = () => isHost ? 'host' : 'guest';
-            const otherRole = () => isHost ? 'guest' : 'host';
-            const safeNumber = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
-            const cloneObject = value => value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
-
-            function getStorageKey(room, name, role) {
-                return RESUME_PREFIX + encodeURIComponent(`${room}|${name}|${role}`);
-            }
-
-            function readSavedSession() {
-                try {
-                    const meta = JSON.parse(localStorage.getItem(RESUME_META_KEY) || 'null');
-                    if (!meta || typeof meta.key !== 'string' || !Number.isFinite(meta.savedAt) || Date.now() - meta.savedAt > RESUME_TTL_MS) return null;
-                    const item = JSON.parse(localStorage.getItem(meta.key) || 'null');
-                    if (!item || item.version !== 3 || !item.roomName || !item.myName) return null;
-                    return item;
-                } catch (_) { return null; }
-            }
-
-            function collectGameState() {
-                let answers = {};
-                try { answers = typeof getMyAnswers === 'function' ? getMyAnswers() : {}; } catch (_) {}
-                return {
-                    roundNumber: safeNumber(roundNumber),
-                    totalRounds: safeNumber(totalRounds, 5),
-                    usedLetters: Array.isArray(usedLetters) ? usedLetters.slice(0, 21) : [],
-                    currentLetter: String(currentLetter || ''),
-                    nextTurnHost: !!nextTurnHost,
-                    roundActive: !!roundActive,
-                    roundDeadlineAt: safeNumber(roundDeadlineAt),
-                    roundClockOwnerRole: roundClockOwnerRole || currentRole(),
-                    timeLeft: safeNumber(timeLeft, 240),
-                    myAnswers: answers,
-                    oppAnswers: cloneObject(oppAnswers),
-                    myTotalScore: safeNumber(myTotalScore),
-                    oppTotalScore: safeNumber(oppTotalScore),
-                    iPressedOK: !!iPressedOK,
-                    oppPressedOK: !!oppPressedOK,
-                    myRejectedStatus: cloneObject(myRejectedStatus),
-                    oppRejectedStatus: cloneObject(oppRejectedStatus),
-                    myRequestedEndEarly: !!myRequestedEndEarly,
-                    oppRequestedEndEarly: !!oppRequestedEndEarly,
-                    roundScored: !!roundScoredV2,
-                    myScoreByCategory: cloneObject(myScoreByCategoryV2),
-                    oppScoreByCategory: cloneObject(oppScoreByCategoryV2),
-                    roundHistory: Array.isArray(roundHistoryV2) ? roundHistoryV2.slice(-10).map(x => ({ round: safeNumber(x.round), my: safeNumber(x.my), opp: safeNumber(x.opp) })) : [],
-                    gameOverShown: !!gameOverShownV2,
-                    earlyGameEnd: !!earlyGameEndV2,
-                    pendingRoundData: pendingRoundData && typeof pendingRoundData === 'object' ? pendingRoundData : null
-                };
-            }
-
-            function ensureResumeKey() {
-                if (!roomName || !myName) return '';
-                activeResumeKey = getStorageKey(roomName, myName, currentRole());
-                return activeResumeKey;
-            }
-
-            function saveLocalState() {
-                if (!roomName || !myName || document.getElementById('game-screen').style.display === 'none') return;
-                const key = ensureResumeKey();
-                if (!key) return;
-                const record = {
-                    version: 3,
-                    roomName,
-                    myName,
-                    role: currentRole(),
-                    savedAt: Date.now(),
-                    state: collectGameState()
-                };
-                try {
-                    localStorage.setItem(key, JSON.stringify(record));
-                    localStorage.setItem(RESUME_META_KEY, JSON.stringify({ key, savedAt: record.savedAt }));
-                    cachedResume = record;
-                } catch (error) {
-                    console.warn('Game resume storage unavailable:', error);
-                }
-            }
-
-            function setInputAnswers(answers) {
-                if (!answers || typeof answers !== 'object') return;
-                CATEGORIES.forEach(cat => {
-                    const el = document.getElementById(`in-${cat}`);
-                    if (el && typeof answers[cat] === 'string') el.value = answers[cat].slice(0, 60);
-                });
-            }
-
-            function setOpponentAnswers(answers) {
-                if (!answers || typeof answers !== 'object') return;
-                CATEGORIES.forEach(cat => {
-                    const cell = document.getElementById(`opp-cell-${cat}`);
-                    if (cell) cell.textContent = String(answers[cat] || '—').slice(0, 60);
-                });
-            }
-
-            function runAbsoluteCountdown() {
-                if (timerInterval) clearInterval(timerInterval);
-                const tick = () => {
-                    if (!roundActive || !roundDeadlineAt) return;
-                    const localRole = currentRole();
-                    const clockNow = roundClockOwnerRole && roundClockOwnerRole !== localRole
-                        ? Date.now() + (peerClockOffsetReady ? peerClockOffsetMs : 0)
-                        : Date.now();
-                    timeLeft = Math.max(0, Math.ceil((roundDeadlineAt - clockNow) / 1000));
-                    if (typeof updateTimerDisplay === 'function') updateTimerDisplay();
-                    if (timeLeft <= 0 && roundActive) {
-                        timeLeft = 0;
-                        if (typeof updateTimerDisplay === 'function') updateTimerDisplay();
-                        endRound();
-                        saveLocalState();
-                    }
-                };
-                tick();
-                timerInterval = setInterval(tick, 250);
-            }
-
-            function setRoundDeadline(deadline, ownerRole) {
-                if (Number.isFinite(Number(deadline)) && Number(deadline) > 0) roundDeadlineAt = Number(deadline);
-                else roundDeadlineAt = Date.now() + Math.max(1, safeNumber(timeLeft, 240)) * 1000;
-                roundClockOwnerRole = ownerRole === 'host' || ownerRole === 'guest' ? ownerRole : currentRole();
-                if (roundActive) runAbsoluteCountdown();
-                saveLocalState();
-            }
-
-            function restoreGameState(record) {
-                if (!record || !record.state || resumeApplied) return;
-                if (record.roomName !== roomName || record.myName !== myName || record.role !== currentRole()) return;
-                const st = record.state;
-                resumeApplied = true;
-                roundNumber = Math.max(0, Math.min(10, safeNumber(st.roundNumber)));
-                totalRounds = [3, 5, 10].includes(Number(st.totalRounds)) ? Number(st.totalRounds) : 5;
-                usedLetters = Array.isArray(st.usedLetters) ? st.usedLetters.filter(x => ALL_LETTERS.includes(x)).slice(0, 21) : [];
-                currentLetter = ALL_LETTERS.includes(st.currentLetter) ? st.currentLetter : '';
-                nextTurnHost = !!st.nextTurnHost;
-                roundActive = !!st.roundActive;
-                roundDeadlineAt = safeNumber(st.roundDeadlineAt);
-                roundClockOwnerRole = st.roundClockOwnerRole === 'host' || st.roundClockOwnerRole === 'guest' ? st.roundClockOwnerRole : currentRole();
-                timeLeft = safeNumber(st.timeLeft, 240);
-                oppAnswers = cloneObject(st.oppAnswers);
-                myTotalScore = safeNumber(st.myTotalScore);
-                oppTotalScore = safeNumber(st.oppTotalScore);
-                iPressedOK = !!st.iPressedOK;
-                oppPressedOK = !!st.oppPressedOK;
-                myRejectedStatus = cloneObject(st.myRejectedStatus);
-                oppRejectedStatus = cloneObject(st.oppRejectedStatus);
-                myRequestedEndEarly = !!st.myRequestedEndEarly;
-                oppRequestedEndEarly = !!st.oppRequestedEndEarly;
-                roundScoredV2 = !!st.roundScored;
-                myScoreByCategoryV2 = cloneObject(st.myScoreByCategory);
-                oppScoreByCategoryV2 = cloneObject(st.oppScoreByCategory);
-                roundHistoryV2 = Array.isArray(st.roundHistory) ? st.roundHistory.filter(x => x && Number.isInteger(Number(x.round))).slice(-10) : [];
-                gameOverShownV2 = false; // Reopen the end screen only after the peer confirms the final state.
-                earlyGameEndV2 = !!st.earlyGameEnd;
-                pendingRoundData = st.pendingRoundData || null;
-
-                setInputAnswers(st.myAnswers);
-                const myTotalEl = document.getElementById('my-total-score');
-                const oppTotalEl = document.getElementById('opp-total-score');
-                if (myTotalEl) myTotalEl.textContent = String(myTotalScore);
-                if (oppTotalEl) oppTotalEl.textContent = String(oppTotalScore);
-                const roundEl = document.getElementById('round-display-num');
-                if (roundEl) roundEl.textContent = `${roundNumber} / ${totalRounds}`;
-                const letterEl = document.getElementById('current-letter');
-                if (letterEl) letterEl.textContent = currentLetter || '?';
-                const roundsSelect = document.getElementById('total-rounds-select');
-                if (roundsSelect) roundsSelect.value = String(totalRounds);
-                setOpponentAnswers(oppAnswers);
-                refreshScoreTotalsV2();
-                document.getElementById('ok-btn').disabled = !roundActive || iPressedOK;
-                document.getElementById('ok-btn').textContent = iPressedOK ? 'ඔබේ පිළිතුරු යවා ඇත ✓' : 'හරි (OK)';
-                document.getElementById('end-early-btn').style.display = roundActive ? 'inline-block' : 'none';
-                CATEGORIES.forEach(cat => {
-                    const input = document.getElementById(`in-${cat}`);
-                    if (input) input.disabled = !roundActive || iPressedOK;
-                });
-                if (roundScoredV2 && oppAnswers) {
-                    renderCategoryScoresV2();
-                    updateRoundPointsPanelV2(
-                        CATEGORIES.reduce((n, c) => n + safeNumber(myScoreByCategoryV2[c]), 0),
-                        CATEGORIES.reduce((n, c) => n + safeNumber(oppScoreByCategoryV2[c]), 0),
-                        'නැවත සම්බන්ධ වූ ක්‍රීඩාවේ ලකුණු'
-                    );
-                }
-                updateStartButtonUI();
-                if (roundActive && roundDeadlineAt) runAbsoluteCountdown();
-                if (st.gameOverShown && roundScoredV2) {
-                    setTimeout(() => {
-                        if (!gameOverShownV2) showGameOverScreen();
-                    }, 400);
-                }
-                showNotification('කලින් Game තත්ත්වය නැවත ලබාගත්තා.');
-            }
-
-            function makePeerSnapshot() {
-                return {
-                    version: 1,
-                    role: currentRole(),
-                    updatedAt: Date.now(),
-                    roundNumber: safeNumber(roundNumber),
-                    totalRounds: safeNumber(totalRounds, 5),
-                    usedLetters: Array.isArray(usedLetters) ? usedLetters.slice(0, 21) : [],
-                    currentLetter: String(currentLetter || ''),
-                    nextTurnHost: !!nextTurnHost,
-                    roundActive: !!roundActive,
-                    roundDeadlineAt: safeNumber(roundDeadlineAt),
-                    roundClockOwnerRole: roundClockOwnerRole || currentRole(),
-                    timeLeft: safeNumber(timeLeft, 240),
-                    // Do not sync typed answers live. Reveal them only after scoring begins.
-                    myAnswers: roundScoredV2 && typeof getMyAnswers === 'function' ? getMyAnswers() : null,
-                    opponentAnswers: roundScoredV2 ? cloneObject(oppAnswers) : null,
-                    myTotalScore: safeNumber(myTotalScore),
-                    oppTotalScore: safeNumber(oppTotalScore),
-                    iPressedOK: !!iPressedOK,
-                    myRejectedStatus: cloneObject(myRejectedStatus),
-                    oppRejectedStatus: cloneObject(oppRejectedStatus),
-                    roundScored: !!roundScoredV2,
-                    myScoreByCategory: cloneObject(myScoreByCategoryV2),
-                    oppScoreByCategory: cloneObject(oppScoreByCategoryV2),
-                    roundHistory: Array.isArray(roundHistoryV2) ? roundHistoryV2.slice(-10) : [],
-                    earlyGameEnd: !!earlyGameEndV2,
-                    gameOverShown: !!gameOverShownV2
-                };
-            }
-
-            function sendPeerSnapshot() {
-                if (!oppConnected || !client || !client.connected) return;
-                sendData({ type: 'STATE_SYNC', state: makePeerSnapshot() });
-                saveLocalState();
-            }
-
-            function requestStateSync() {
-                if (oppConnected && client && client.connected) {
-                    sendData({ type: 'STATE_SYNC_REQUEST' });
-                    sendPeerSnapshot();
-                }
-            }
-
-            function applyPeerSnapshot(state) {
-                if (!state || (state.role !== 'host' && state.role !== 'guest')) return;
-                if (Number.isFinite(state.updatedAt) && state.updatedAt < lastPeerSnapshotAt) return;
-                if (!Number.isInteger(state.roundNumber) || state.roundNumber < 0 || state.roundNumber > 10) return;
-                if (state.roundNumber < roundNumber) return;
-                lastPeerSnapshotAt = safeNumber(state.updatedAt, Date.now());
-
-                // Normally the host controls round metadata. If the guest initiated the current
-                // round, its deadline is authoritative for that round on both devices.
-                const peerOwnsRoundClock = state.roundClockOwnerRole === state.role;
-                const peerIsRoundAuthority = (!isHost && state.role === 'host') || (isHost && peerOwnsRoundClock && state.role === 'guest');
-                if (peerIsRoundAuthority && state.roundNumber >= roundNumber) {
-                    if (Number.isFinite(state.updatedAt)) {
-                        peerClockOffsetMs = state.updatedAt - Date.now();
-                        peerClockOffsetReady = true;
-                    }
-                    roundNumber = state.roundNumber;
-                    totalRounds = [3, 5, 10].includes(Number(state.totalRounds)) ? Number(state.totalRounds) : totalRounds;
-                    usedLetters = Array.isArray(state.usedLetters) ? state.usedLetters.filter(x => ALL_LETTERS.includes(x)).slice(0, 21) : usedLetters;
-                    currentLetter = ALL_LETTERS.includes(state.currentLetter) ? state.currentLetter : currentLetter;
-                    nextTurnHost = !!state.nextTurnHost;
-                    roundActive = !!state.roundActive;
-                    roundDeadlineAt = safeNumber(state.roundDeadlineAt, roundDeadlineAt);
-                    roundClockOwnerRole = state.roundClockOwnerRole === 'host' || state.roundClockOwnerRole === 'guest' ? state.roundClockOwnerRole : 'host';
-                    if (roundActive) {
-                        const letterEl = document.getElementById('current-letter');
-                        if (letterEl) letterEl.textContent = currentLetter || '?';
-                        document.getElementById('round-display-num').textContent = `${roundNumber} / ${totalRounds}`;
-                        if (roundDeadlineAt) runAbsoluteCountdown();
-                    }
-                }
-
-                // Never reveal or restore peer answer text until the round is scored.
-                if (state.roundScored && state.myAnswers && typeof state.myAnswers === 'object') {
-                    oppAnswers = cloneObject(state.myAnswers);
-                    setOpponentAnswers(oppAnswers);
-                }
-                // If this browser's local cache was lost, recover our submitted words only
-                // after the scored reveal, never while either player is still answering.
-                if (state.roundScored && state.roundNumber === roundNumber && state.opponentAnswers && typeof state.opponentAnswers === 'object') {
-                    let localHasAnswers = false;
-                    try { localHasAnswers = CATEGORIES.some(cat => String(getMyAnswers()[cat] || '').trim()); } catch (_) {}
-                    const peerHasOurAnswers = CATEGORIES.some(cat => String(state.opponentAnswers[cat] || '').trim());
-                    if (!localHasAnswers && peerHasOurAnswers) setInputAnswers(state.opponentAnswers);
-                }
-                oppTotalScore = safeNumber(state.myTotalScore, oppTotalScore);
-                myTotalScore = safeNumber(state.oppTotalScore, myTotalScore);
-                oppPressedOK = !!state.iPressedOK;
-                oppRejectedStatus = cloneObject(state.myRejectedStatus);
-                myRejectedStatus = cloneObject(state.oppRejectedStatus);
-                oppScoreByCategoryV2 = cloneObject(state.myScoreByCategory);
-                myScoreByCategoryV2 = cloneObject(state.oppScoreByCategory);
-                if (Array.isArray(state.roundHistory)) {
-                    const merged = new Map(roundHistoryV2.map(x => [Number(x.round), { ...x }]));
-                    state.roundHistory.forEach(x => {
-                        if (!x || !Number.isInteger(Number(x.round))) return;
-                        merged.set(Number(x.round), { round: Number(x.round), my: safeNumber(x.opp), opp: safeNumber(x.my) });
-                    });
-                    roundHistoryV2 = [...merged.values()].sort((a, b) => a.round - b.round).slice(-10);
-                    refreshScoreTotalsV2();
-                }
-                if (state.roundScored && oppAnswers) {
-                    roundScoredV2 = true;
-                    renderCategoryScoresV2();
-                }
-                if (state.roundNumber === roundNumber && state.roundActive === false && state.iPressedOK && roundActive) {
-                    roundActive = false;
-                    iPressedOK = true;
-                    if (timerInterval) clearInterval(timerInterval);
-                    lockInputs();
-                    sendData({ type: 'FINAL_ANSWERS', answers: getMyAnswers(), round: roundNumber });
-                    if (oppAnswers) calculateScores();
-                }
-                if (roundActive && !iPressedOK) {
-                    CATEGORIES.forEach(cat => {
-                        const el = document.getElementById(`in-${cat}`);
-                        if (el) el.disabled = false;
-                    });
-                }
-                updateStartButtonUI();
-                saveLocalState();
-            }
-
-            // Restore the identity fields but deliberately never restore the password.
-            cachedResume = readSavedSession();
-            if (cachedResume) {
-                const nameInput = document.getElementById('player-name');
-                const roomInput = document.getElementById('room-name-input');
-                if (nameInput && !nameInput.value) nameInput.value = cachedResume.myName;
-                if (roomInput && !roomInput.value) roomInput.value = cachedResume.roomName;
-                const lobby = document.getElementById('lobby-screen');
-                const hint = document.createElement('div');
-                hint.id = 'resume-game-hint';
-                hint.style.cssText = 'margin:0 0 14px;padding:11px 13px;border:1px solid #d6d9f7;border-radius:12px;background:#f5f6ff;color:#41456f;font-size:.84rem;line-height:1.5';
-                hint.textContent = `පෙර Game එක හමු වුණා (${cachedResume.role === 'host' ? 'Host' : 'Join'}). එම Room එකට ${cachedResume.role === 'host' ? 'නැවත Host ලෙස කාමරය සාදා' : 'නැවත Join වී'} සම්බන්ධ වන්න. ආරක්ෂාව සඳහා මුරපදය නැවත ඇතුළත් කරන්න.`;
-                const clear = document.createElement('button');
-                clear.type = 'button';
-                clear.className = 'btn';
-                clear.style.cssText = 'margin-top:8px;padding:6px 10px;font-size:.78rem;background:#e9eaf2;color:#4b5065;box-shadow:none;width:auto';
-                clear.textContent = 'පෙර Game මතකය මකන්න';
-                clear.addEventListener('click', () => {
-                    try { localStorage.removeItem(cachedResume ? getStorageKey(cachedResume.roomName, cachedResume.myName, cachedResume.role) : ''); localStorage.removeItem(RESUME_META_KEY); } catch (_) {}
-                    cachedResume = null;
-                    hint.remove();
-                    document.getElementById('player-name').value = '';
-                    document.getElementById('room-name-input').value = '';
-                    showNotification('පෙර Game තොරතුරු මකා දැමුවා.');
-                });
-                hint.appendChild(document.createElement('br'));
-                hint.appendChild(clear);
-                lobby.insertBefore(hint, lobby.children[1] || null);
-            }
-
-            // Extend the common message allow-list validation with safe, bounded state sync.
-            const baseSendData = window.sendData;
-            window.sendData = function(payload) {
-                if (!payload || typeof payload !== 'object') return;
-                const outgoing = { ...payload };
-                if (outgoing.type === 'PLAYER_OK') delete outgoing.answers;
-                if (outgoing.type === 'PING') outgoing.clockTs = Date.now();
-                if (outgoing.type === 'CONFIRM_START_ROUND') {
-                    if (!pendingRoundDeadlineAt) pendingRoundDeadlineAt = Date.now() + 240000;
-                    if (!pendingRoundClockOwner) pendingRoundClockOwner = currentRole();
-                    outgoing.deadlineAt = pendingRoundDeadlineAt;
-                    outgoing.clockOwnerRole = pendingRoundClockOwner;
-                }
-                if (outgoing.type === 'CONFIRM_CHANGE_LETTER') {
-                    roundDeadlineAt = Date.now() + 240000;
-                    roundClockOwnerRole = currentRole();
-                    outgoing.deadlineAt = roundDeadlineAt;
-                    outgoing.clockOwnerRole = roundClockOwnerRole;
-                }
-                if (outgoing.type === 'PLAYER_OK') {
-                    if (roundActive && iPressedOK && timeLeft > 60) timeLeft = 60;
-                    if (roundActive && roundDeadlineAt) {
-                        const roleNow = roundClockOwnerRole === currentRole() ? Date.now() : Date.now() + (peerClockOffsetReady ? peerClockOffsetMs : 0);
-                        roundDeadlineAt = Math.min(roundDeadlineAt, roleNow + 60000);
-                        outgoing.deadlineAt = roundDeadlineAt;
-                        outgoing.clockOwnerRole = roundClockOwnerRole || currentRole();
-                        runAbsoluteCountdown();
-                    }
-                }
-                if (outgoing.type === 'FINAL_ANSWERS' && roundDeadlineAt) {
-                    outgoing.deadlineAt = roundDeadlineAt;
-                    outgoing.clockOwnerRole = roundClockOwnerRole || currentRole();
-                }
-                if (outgoing.type === 'STATE_SYNC') saveLocalState();
-                baseSendData(outgoing);
-                saveLocalState();
-            };
-
-            const oldEnterGameScreen = window.enterGameScreen;
-            window.enterGameScreen = function() {
-                oldEnterGameScreen();
-                if (cachedResume && !resumeApplied) restoreGameState(cachedResume);
-                saveLocalState();
-                setTimeout(requestStateSync, 500);
-            };
-
-            const oldSetupRoundUI = window.setupRoundUI;
-            window.setupRoundUI = function(letter, round, turnHost) {
-                oldSetupRoundUI(letter, round, turnHost);
-                const deadline = pendingRoundDeadlineAt || (Date.now() + 240000);
-                const owner = pendingRoundClockOwner || currentRole();
-                pendingRoundDeadlineAt = 0;
-                pendingRoundClockOwner = '';
-                setRoundDeadline(deadline, owner);
-            };
-
-            const oldConfirmStartRound = window.confirmStartRound;
-            window.confirmStartRound = function() {
-                pendingRoundDeadlineAt = Date.now() + 240000;
-                pendingRoundClockOwner = currentRole();
-                oldConfirmStartRound();
-                saveLocalState();
-            };
-
-            const oldHandleIncomingData = window.handleIncomingData;
-            window.handleIncomingData = function(data) {
-                if (!data || typeof data !== 'object') return;
-                if (data.type === 'STATE_SYNC_REQUEST') {
-                    sendPeerSnapshot();
-                    return;
-                }
-                if (data.type === 'STATE_SYNC') {
-                    applyPeerSnapshot(data.state);
-                    return;
-                }
-                if (data.type === 'PING') {
-                    if (Number.isFinite(data.clockTs)) sendData({ type: 'PONG', echoTs: data.clockTs, peerTs: Date.now() });
-                    lastHeartbeat = Date.now();
-                    return;
-                }
-                if (data.type === 'PONG') {
-                    const now = Date.now();
-                    const rtt = Math.max(0, Math.min(5000, now - safeNumber(data.echoTs, now)));
-                    const estimate = safeNumber(data.peerTs, now) - (safeNumber(data.echoTs, now) + rtt / 2);
-                    peerClockOffsetMs = peerClockOffsetReady ? peerClockOffsetMs * 0.7 + estimate * 0.3 : estimate;
-                    peerClockOffsetReady = true;
-                    lastHeartbeat = Date.now();
-                    return;
-                }
-                if (data.type === 'CONFIRM_START_ROUND') {
-                    pendingRoundDeadlineAt = safeNumber(data.deadlineAt, Date.now() + 240000);
-                    pendingRoundClockOwner = data.clockOwnerRole === 'host' || data.clockOwnerRole === 'guest' ? data.clockOwnerRole : otherRole();
-                }
-                if (data.type === 'CONFIRM_CHANGE_LETTER') {
-                    pendingRoundDeadlineAt = safeNumber(data.deadlineAt, Date.now() + 240000);
-                    pendingRoundClockOwner = data.clockOwnerRole === 'host' || data.clockOwnerRole === 'guest' ? data.clockOwnerRole : otherRole();
-                }
-                if (data.type === 'PLAYER_OK' && Number.isFinite(data.deadlineAt)) {
-                    roundDeadlineAt = data.deadlineAt;
-                    roundClockOwnerRole = data.clockOwnerRole === 'host' || data.clockOwnerRole === 'guest' ? data.clockOwnerRole : roundClockOwnerRole;
-                }
-                oldHandleIncomingData(data);
-                if (data.type === 'PLAYER_OK' && roundActive) {
-                    const clockNow = roundClockOwnerRole === currentRole() ? Date.now() : Date.now() + (peerClockOffsetReady ? peerClockOffsetMs : 0);
-                    roundDeadlineAt = roundDeadlineAt ? Math.min(roundDeadlineAt, clockNow + 60000) : clockNow + 60000;
-                    runAbsoluteCountdown();
-                }
-                if (data.type === 'CONFIRM_CHANGE_LETTER' && roundActive) {
-                    const deadline = pendingRoundDeadlineAt || Date.now() + 240000;
-                    const owner = pendingRoundClockOwner || otherRole();
-                    pendingRoundDeadlineAt = 0;
-                    pendingRoundClockOwner = '';
-                    setRoundDeadline(deadline, owner);
-                }
-                if (data.type === 'CONFIRM_START_ROUND' || data.type === 'FINAL_ANSWERS' || data.type === 'SCORE_DECISION' || data.type === 'REJECT_NOTIFY' || data.type === 'END_EARLY_REQUEST') {
-                    saveLocalState();
-                    if (oppConnected) scheduleStateSync();
-                }
-            };
-
-            function scheduleStateSync() {
-                clearTimeout(syncDebounce);
-                syncDebounce = setTimeout(sendPeerSnapshot, 180);
-            }
-
-            const oldHandleTyping = window.handleTyping;
-            window.handleTyping = function() {
-                oldHandleTyping();
-                // Typed words stay private on this device until the round ends.
-                saveLocalState();
-            };
-
-            const oldPressOK = window.pressOK;
-            window.pressOK = function() {
-                oldPressOK();
-                if (roundActive && iPressedOK) {
-                    const clockNow = roundClockOwnerRole === currentRole() ? Date.now() : Date.now() + (peerClockOffsetReady ? peerClockOffsetMs : 0);
-                    roundDeadlineAt = roundDeadlineAt ? Math.min(roundDeadlineAt, clockNow + 60000) : clockNow + 60000;
-                    runAbsoluteCountdown();
-                }
-                saveLocalState();
-                scheduleStateSync();
-            };
-
-            const oldConfirmChangeLetter = window.confirmChangeLetter;
-            window.confirmChangeLetter = function() {
-                oldConfirmChangeLetter();
-                if (roundActive) setRoundDeadline(Date.now() + 240000, currentRole());
-                saveLocalState();
-                scheduleStateSync();
-            };
-
-            // Persist text while typing even when the network is unavailable.
-            CATEGORIES.forEach(cat => {
-                const el = document.getElementById(`in-${cat}`);
-                if (el) el.addEventListener('input', () => { saveLocalState(); });
-            });
-
-            // Periodic local save + low-rate encrypted snapshot keeps both screens aligned.
-            saveTimer = setInterval(saveLocalState, 1000);
-            syncTimer = setInterval(() => {
-                if (oppConnected) sendPeerSnapshot();
-            }, 2500);
-            window.addEventListener('pagehide', saveLocalState);
-            window.addEventListener('beforeunload', saveLocalState);
-
-            // The browser tab becoming visible is a useful recovery point on mobile.
-            document.addEventListener('visibilitychange', () => {
-                if (!document.hidden) {
-                    saveLocalState();
-                    if (oppConnected) requestStateSync();
-                }
-            });
-
-            // If the saved game is not this exact room/player/role, it is only a lobby hint.
-            // Password and crypto keys are never read from or written to localStorage.
         })();
 
     </script>
