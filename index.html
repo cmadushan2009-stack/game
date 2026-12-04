@@ -1216,7 +1216,7 @@ header {
 
     <header>
         <div>
-            <h2 style="font-size: 1.1rem;">ගැහැණු •පිරිමි •මල් •පළතුරු(Created by Chamidu Madushan)</h2>
+            <h2 style="font-size: 1.1rem;">ගැහැණු • පිරිමි • මල් • පළතුරු</h2>
             <small id="room-display" style="opacity: 0.9;">MQTT සම්බන්ධතාවය</small>
         </div>
         <div class="status-badge" id="opponent-status-bar" style="display: none;">
@@ -1391,7 +1391,7 @@ header {
     </div>
 
     <script>
-        const ALL_LETTERS = ['අ', 'උ', 'ක', 'ග', 'ජ', 'ත', 'ද', 'න', 'ප', 'බ', 'ම', 'ර', 'ල', 'ව', 'ස', 'හ'];
+        const ALL_LETTERS = ['අ', 'ආ', 'ඉ', 'උ', 'එ', 'ක', 'ග', 'ච', 'ජ', 'ත', 'ද', 'න', 'ප', 'බ', 'ම', 'ය', 'ර', 'ල', 'ව', 'ස', 'හ'];
         const CATEGORIES = ['girl', 'boy', 'flower', 'fruit', 'animal', 'city'];
         
         const MQTT_BROKER = 'wss://broker.emqx.io:8084/mqtt';
@@ -2346,7 +2346,8 @@ header {
             lockInputs();
             document.getElementById('ok-btn').textContent = 'ඔබේ පිළිතුරු යවා ඇත ✓';
             sendData({ type: 'PLAYER_OK', round: roundNumber });
-            if (oppAnswers) {
+            if (oppAnswers || oppPressedOK) {
+                // Both players have confirmed: finish immediately and reveal only now.
                 endRound();
             } else if (timeLeft > 60) {
                 timeLeft = 60;
@@ -2874,7 +2875,13 @@ header {
                     clean.text = String(clean.text || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, MAX_CHAT_LENGTH);
                     if (!clean.text) return null;
                 }
-                if (clean.type === 'PLAYER_OK' || clean.type === 'FINAL_ANSWERS') {
+                // PLAYER_OK is deliberately a private, answer-free readiness signal.
+                // Only FINAL_ANSWERS may carry answer text after the round is finished.
+                if (clean.type === 'PLAYER_OK') {
+                    if (!Number.isInteger(clean.round) || clean.round < 1 || clean.round > 10) return null;
+                    if (Object.prototype.hasOwnProperty.call(clean, 'answers')) delete clean.answers;
+                }
+                if (clean.type === 'FINAL_ANSWERS') {
                     if (!clean.answers || typeof clean.answers !== 'object' || Array.isArray(clean.answers)) return null;
                     const answers = {};
                     for (const category of CATEGORIES) {
@@ -2882,7 +2889,7 @@ header {
                         answers[category] = String(value == null ? '' : value).slice(0, MAX_WORD_LENGTH);
                     }
                     clean.answers = answers;
-                    if (clean.round !== undefined && (!Number.isInteger(clean.round) || clean.round < 1 || clean.round > 10)) return null;
+                    if (!Number.isInteger(clean.round) || clean.round < 1 || clean.round > 10) return null;
                 }
                 if (clean.type === 'SCORE_DECISION') {
                     if (!CATEGORIES.includes(clean.cat) || ![0, 5, 10].includes(Number(clean.points))) return null;
