@@ -1160,6 +1160,104 @@ header {
 }
 </style>
 
+
+<style id="enhanced-final-results-style">
+#gameover-screen { 
+    background: radial-gradient(circle at 50% 12%, rgba(99,102,241,.22), transparent 42%),
+                rgba(15,23,42,.76);
+    backdrop-filter: blur(7px);
+    padding: 16px;
+}
+#gameover-screen .modal-card {
+    position: relative;
+    overflow: hidden;
+    width: min(100%, 510px);
+    max-height: min(92vh, 850px);
+    overflow-y: auto;
+    border: 1px solid rgba(255,255,255,.8);
+    border-radius: 25px;
+    padding: clamp(18px, 4vw, 30px);
+    background: linear-gradient(145deg, #fff 0%, #f5f3ff 52%, #ecfdf5 100%);
+    box-shadow: 0 24px 80px rgba(8,12,40,.32);
+    animation: resultPopIn .55s cubic-bezier(.2,.85,.25,1.2) both;
+}
+#gameover-screen .modal-card::before,
+#gameover-screen .modal-card::after {
+    content: "✦";
+    position: absolute;
+    color: #eabf55;
+    font-size: 30px;
+    animation: resultSparkle 2.4s ease-in-out infinite;
+    pointer-events: none;
+}
+#gameover-screen .modal-card::before { top: 17px; left: 20px; }
+#gameover-screen .modal-card::after { top: 45px; right: 22px; animation-delay: .8s; }
+#gameover-screen h2 { 
+    text-align: center;
+    font-size: clamp(1.45rem, 5vw, 2rem) !important;
+    background: linear-gradient(90deg,#5145c8,#0d9872);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+}
+#winner-announcement {
+    text-align: center;
+    padding: 13px 10px;
+    border-radius: 15px;
+    background: linear-gradient(110deg,#ede9fe,#dcfce7);
+    color: #166534 !important;
+    font-size: clamp(1rem, 4vw, 1.25rem) !important;
+}
+.finish-time-panel {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:11px;
+    margin:-.45rem 0 1.1rem;
+    padding:11px 13px;
+    border:1px solid #dbeafe;
+    border-radius:14px;
+    background:rgba(239,246,255,.85);
+    color:#334155;
+    text-align:left;
+}
+.finish-time-icon { font-size:1.45rem; }
+.finish-time-panel strong,.finish-time-panel small { display:block; }
+.finish-time-panel strong { font-size:.82rem; color:#475569; }
+.finish-time-panel small { margin-top:3px; font-size:.9rem; font-weight:700; color:#3730a3; }
+#gameover-screen .modal-card > div[style*="justify-content: space-around"] {
+    align-items:center;
+    border:1px solid #e5e7eb;
+    background:rgba(255,255,255,.82) !important;
+    box-shadow:0 8px 22px rgba(31,41,55,.06);
+    gap:8px;
+}
+#final-my-score,#final-opp-score { font-variant-numeric:tabular-nums; }
+#download-certificate-btn,#gameover-screen .btn-primary {
+    border-radius:13px;
+    min-height:46px;
+    font-weight:700;
+}
+@keyframes resultPopIn {
+    from { opacity:0; transform:translateY(20px) scale(.94); }
+    to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes resultSparkle {
+    0%,100% { opacity:.35; transform:rotate(0) scale(.8); }
+    50% { opacity:1; transform:rotate(22deg) scale(1.18); }
+}
+@media (max-width:420px) {
+    #gameover-screen { padding:10px; }
+    #gameover-screen .modal-card { border-radius:20px; }
+    .finish-time-panel { justify-content:flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #gameover-screen .modal-card,
+    #gameover-screen .modal-card::before,
+    #gameover-screen .modal-card::after { animation:none !important; }
+}
+</style>
+
 </head>
 <body>
 
@@ -1198,6 +1296,10 @@ header {
         <div class="modal-card">
             <h2 style="color: var(--primary); margin-bottom: 0.5rem; font-size: 1.8rem;">🏆 ක්‍රීඩාව අවසන්!</h2>
             <p id="winner-announcement" style="font-size: 1.2rem; font-weight: bold; margin-bottom: 1.5rem; color: #059669;"></p>
+            <div id="game-finished-at" class="finish-time-panel" aria-live="polite">
+                <span class="finish-time-icon">🗓️</span>
+                <span><strong>තරගය අවසන් වූ වේලාව</strong><small id="game-finished-at-value">—</small></span>
+            </div>
             <div style="background: #f8fafc; padding: 1rem; border-radius: 10px; margin-bottom: 1.5rem; display: flex; justify-content: space-around;">
                 <div>
                     <div id="final-my-name" style="font-weight: 600;">මම</div>
@@ -2554,6 +2656,14 @@ header {
             if (gameOverShownV2 && document.getElementById('gameover-screen').style.display === 'flex') return;
             gameOverShownV2 = true;
             showGameOverScreenOriginalV2();
+            const finishedAt = document.getElementById('game-finished-at-value');
+            if (finishedAt && !finishedAt.dataset.recorded) {
+                const ended = new Date();
+                finishedAt.textContent = new Intl.DateTimeFormat('si-LK', {
+                    dateStyle: 'full', timeStyle: 'medium'
+                }).format(ended);
+                finishedAt.dataset.recorded = 'true';
+            }
             const myScore = document.getElementById('final-my-score');
             const oppScore = document.getElementById('final-opp-score');
             if (myScore) myScore.textContent = String(myTotalScore);
