@@ -1210,7 +1210,7 @@ header {
                 </div>
             </div>
             <button class="btn btn-secondary" id="download-certificate-btn" onclick="downloadGameCertificate()" style="margin-bottom:.7rem;">🏅 සහතිකය රූපයක් ලෙස බාගන්න (PNG)</button>
-            <button class="btn btn-primary" onclick="location.reload()">මුල් පිටුවට යන්න</button>
+            <button class="btn btn-primary" onclick="clearGameSessionAndReloadV3()">මුල් පිටුවට යන්න</button>
         </div>
     </div>
 
@@ -1431,6 +1431,10 @@ header {
         let typingTimeout = null;
         let heartbeatInterval = null;
         let lastHeartbeat = Date.now();
+
+
+        // Temporary browser-session recovery (no plain-text game password is stored).
+        const GPMP_RESUME_KEY_V3 = 'gpmp_secure_resume_v3';
 
         function showNotification(message) {
             const banner = document.getElementById('notification-banner');
@@ -2675,7 +2679,7 @@ header {
                 'CONFIRM_START_ROUND', 'DECLINE_START_ROUND',
                 'REQUEST_CHANGE_LETTER', 'CONFIRM_CHANGE_LETTER',
                 'DECLINE_CHANGE_LETTER', 'PLAYER_OK', 'FINAL_ANSWERS',
-                'REJECT_NOTIFY', 'END_EARLY_REQUEST', 'SCORE_DECISION'
+                'REJECT_NOTIFY', 'END_EARLY_REQUEST', 'SCORE_DECISION', 'STATE_SYNC', 'PONG'
             ]);
 
             const encoder = new TextEncoder();
@@ -2696,6 +2700,8 @@ header {
             let hostHandshakeBusy = false;
             let joinAccepted = false;
             let heartbeatWatchdog = null;
+            let lastGuestHelloAt = 0;
+            let guestRoomBusy = false;
             let handshakeAttempts = new Map();
             let pendingChallenges = new Map();
             let lastInboundTimes = [];
@@ -2740,6 +2746,18 @@ header {
                 return typeof value === 'string' && /^[A-Za-z0-9_-]{20,24}$/.test(value);
             }
 
+
+            function getStablePeerId(room, name, role) {
+                try {
+                    const saved = JSON.parse(sessionStorage.getItem(GPMP_RESUME_KEY_V3) || 'null');
+                    if (saved && saved.v === 3 && saved.room === room && saved.name === name &&
+                        saved.role === role && isPeerId(saved.localPeerId) && saved.expiresAt > Date.now()) {
+                        return saved.localPeerId;
+                    }
+                } catch (_) {}
+                return toBase64Url(randomBytes(16));
+            }
+
             function joinContext(room, guestId, hostId, guestNonce, hostNonce, challenge, guestName) {
                 return JSON.stringify([
                     'gpmp-join-v2', room, guestId, hostId,
@@ -2754,21 +2772,10 @@ header {
                 ]);
             }
 
-            async function deriveRoomKeys(password, room) {
-                if (!window.isSecureContext || !window.crypto || !crypto.subtle) {
-                    throw new Error('SECURE_CONTEXT_REQUIRED');
+            async function installRoomKeyMaterial(material, room) {
+                if (!(material instanceof Uint8Array) || material.length !== 96) {
+                    throw new Error('INVALID_ROOM_KEY_MATERIAL');
                 }
-                const passwordKey = await crypto.subtle.importKey(
-                    'raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']
-                );
-                const salt = encoder.encode(`gpmp-secure-v2|${room.toLowerCase()}`);
-                const bits = await crypto.subtle.deriveBits({
-                    name: 'PBKDF2',
-                    salt,
-                    iterations: PBKDF2_ITERATIONS,
-                    hash: 'SHA-256'
-                }, passwordKey, 768);
-                const material = new Uint8Array(bits);
                 roomEncryptionSeed = material.slice(0, 32);
                 authenticationKey = await crypto.subtle.importKey(
                     'raw', material.slice(32, 64),
@@ -2782,7 +2789,29 @@ header {
                     'HMAC', topicKey, encoder.encode(`topic-v2|${room}`)
                 );
                 secureRoomTopic = SECURE_TOPIC_PREFIX + toBase64Url(new Uint8Array(topicDigest));
-                material.fill(0);
+            }
+
+            async function deriveRoomKeys(password, room) {
+                if (!window.isSecureContext || !window.crypto || !crypto.subtle) {
+                    throw new Error('SECURE_CONTEXT_REQUIRED');
+                }
+                const passwordKey = await crypto.subtle.importKey(
+                    'raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']
+                );
+                const salt = encoder.encode(`gpmp-secure-v2|${room.toLowerCase()}`);
+                const bits = await crypto.subtle.deriveBits({
+                    name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256'
+                }, passwordKey, 768);
+                const material = new Uint8Array(bits);
+                try {
+                    await installRoomKeyMaterial(material, room);
+                    saveSecureResumeCredentialsV3({
+                        room, name: myName, role: isHost ? 'host' : 'guest',
+                        localPeerId, material: toBase64Url(material)
+                    });
+                } finally {
+                    material.fill(0);
+                }
             }
 
             async function deriveSessionKey(hostNonce, guestNonce, challenge) {
@@ -2841,15 +2870,50 @@ header {
                 guestHandshakeTimer = null;
             }
 
+
+            async function beginGuestHandshake(force = false) {
+                if (isHost || guestRoomBusy || !client || !client.connected || !secureRoomTopic) return;
+                if (!force && joinAccepted && sessionEncryptionKey && securePeerId) return;
+                if (!force && guestHandshakeTimer && Date.now() - lastGuestHelloAt < 21000) return;
+                clearGuestHandshakeTimer();
+                pendingGuestNonce = toBase64Url(randomBytes(16));
+                pendingGuestChallenge = null;
+                joinAccepted = false;
+                sessionEncryptionKey = null;
+                securePeerId = '';
+                lastGuestHelloAt = Date.now();
+                try {
+                    await publishRaw({
+                        v: 2, type: 'HELLO', from: localPeerId,
+                        name: myName, nonce: pendingGuestNonce
+                    });
+                    clearGuestHandshakeTimer();
+                    guestHandshakeTimer = setTimeout(() => {
+                        guestHandshakeTimer = null;
+                        if (!joinAccepted) {
+                            hideLoading();
+                            setOpponentStatus('offline', 'කාමරය සොයමින්... නැවත සම්බන්ධ වීමට උත්සාහ කරමින්');
+                        }
+                    }, 22000);
+                } catch (error) {
+                    console.warn('Guest reconnect attempt failed:', error);
+                }
+            }
+
             function setConnectedOpponent(name) {
                 securePeerName = safeName(name) || 'ප්‍රතිවාදියා';
                 oppName = securePeerName;
                 oppConnected = true;
+                guestRoomBusy = false;
                 lastHeartbeat = Date.now();
+                clearGuestHandshakeTimer();
                 const nameEl = document.getElementById('opp-name-label');
                 if (nameEl) nameEl.textContent = oppName;
                 setOpponentStatus('online', `${oppName} (සක්‍රීය) `);
                 updateStartButtonUI();
+                if (typeof window.__onSecurePeerConnectedV3 === 'function') {
+                    window.__onSecurePeerConnectedV3();
+                }
             }
 
             function limitInboundTraffic() {
@@ -2885,6 +2949,29 @@ header {
                     if (!Number.isInteger(clean.round)) return null;
                 }
                 if (clean.type === 'REJECT_NOTIFY' && !CATEGORIES.includes(clean.cat)) return null;
+
+                if (clean.type === 'PONG') {
+                    if (!Number.isSafeInteger(clean.sentAt) || !Number.isSafeInteger(clean.peerNow) ||
+                        clean.sentAt <= 0 || clean.peerNow <= 0) return null;
+                }
+                if (clean.type === 'STATE_SYNC') {
+                    if (!Number.isInteger(clean.round) || clean.round < 0 || clean.round > 10) return null;
+                    if (![3, 5, 10].includes(Number(clean.totalRounds))) return null;
+                    if (clean.round > 0 && !ALL_LETTERS.includes(clean.letter)) return null;
+                    if (!Array.isArray(clean.usedLetters) || clean.usedLetters.length > 10 ||
+                        !clean.usedLetters.every(letter => ALL_LETTERS.includes(letter))) return null;
+                    if (clean.answers != null && (typeof clean.answers !== 'object' || Array.isArray(clean.answers))) return null;
+                    const answers = {};
+                    for (const category of CATEGORIES) {
+                        const value = clean.answers && clean.answers[category];
+                        answers[category] = String(value == null ? '' : value).slice(0, MAX_WORD_LENGTH);
+                    }
+                    clean.answers = answers;
+                    clean.totalRounds = Number(clean.totalRounds);
+                    clean.roundActive = Boolean(clean.roundActive);
+                    clean.iPressedOK = Boolean(clean.iPressedOK);
+                    clean.roundEndsAt = Number.isSafeInteger(clean.roundEndsAt) ? clean.roundEndsAt : 0;
+                }
                 if (clean.type === 'REQUEST_CHANGE_LETTER' || clean.type === 'CONFIRM_CHANGE_LETTER') {
                     if (!ALL_LETTERS.includes(clean.letter)) return null;
                 }
@@ -2964,7 +3051,7 @@ header {
                 attempts.push(now);
                 handshakeAttempts.set(packet.from, attempts);
 
-                if (oppConnected || securePeerId) {
+                if ((oppConnected || securePeerId) && securePeerId !== packet.from) {
                     await publishRaw({ v: 2, type: 'HOST_BUSY', from: localPeerId, to: packet.from });
                     return;
                 }
@@ -2975,7 +3062,7 @@ header {
                 } catch (_) { return; }
 
                 const existing = pendingChallenges.get(packet.from);
-                if (existing && existing.expires > now) {
+                if (existing && existing.expires > now && existing.guestNonce === packet.nonce) {
                     await publishRaw({
                         v: 2, type: 'CHALLENGE', from: localPeerId, to: packet.from,
                         challenge: existing.challenge,
@@ -2984,6 +3071,7 @@ header {
                     });
                     return;
                 }
+                if (existing && existing.guestNonce !== packet.nonce) pendingChallenges.delete(packet.from);
                 for (const [id, value] of pendingChallenges) {
                     if (value.expires <= now) pendingChallenges.delete(id);
                 }
@@ -3125,6 +3213,7 @@ header {
                         case 'HOST_BUSY':
                             if (!isHost && packet.to === localPeerId) {
                                 clearGuestHandshakeTimer();
+                                guestRoomBusy = true;
                                 hideLoading();
                                 alert('මෙම කාමරයේ ක්‍රීඩකයන් දෙදෙනා දැනටමත් සම්බන්ධ වී ඇත.');
                             }
@@ -3176,6 +3265,13 @@ header {
                             callback();
                         } else {
                             showNotification('සර්වර් සම්බන්ධතාවය නැවත ලබාගත්තා.');
+                            if (!isHost) {
+                                void beginGuestHandshake(true);
+                            } else if (securePeerId && sessionEncryptionKey) {
+                                setTimeout(() => {
+                                    if (typeof window.__onSecurePeerConnectedV3 === 'function') window.__onSecurePeerConnectedV3();
+                                }, 500);
+                            }
                         }
                     });
                     client.on('reconnect', () => showLoading('සම්බන්ධතාවය නැවත ලබාගනිමින්...'));
@@ -3213,21 +3309,31 @@ header {
                 if (heartbeatInterval) clearInterval(heartbeatInterval);
                 if (heartbeatWatchdog) clearInterval(heartbeatWatchdog);
                 heartbeatInterval = setInterval(() => {
-                    if (securePeerId && sessionEncryptionKey) sendData({ type: 'PING' });
+                    if (securePeerId && sessionEncryptionKey) sendData({ type: 'PING', sentAt: Date.now() });
                 }, 2500);
+                if (!isHost && securePeerId && sessionEncryptionKey) {
+                    sendData({ type: 'PING', sentAt: Date.now() });
+                }
                 heartbeatWatchdog = setInterval(() => {
-                    if (!oppConnected || !securePeerId) return;
+                    if (!oppConnected || !securePeerId || !sessionEncryptionKey) {
+                        if (!isHost && client && client.connected && !guestHandshakeTimer && Date.now() - lastGuestHelloAt > 5000) {
+                            void beginGuestHandshake();
+                        }
+                        return;
+                    }
                     if (Date.now() - lastHeartbeat > 18000) {
                         oppConnected = false;
                         securePeerId = '';
                         securePeerName = '';
                         sessionEncryptionKey = null;
+                        joinAccepted = false;
                         pendingChallenges.clear();
-                        setOpponentStatus('offline', 'ප්‍රතිවාදියාගේ සම්බන්ධතාවය නැති වී ඇත. නැවත සම්බන්ධ වීමට කාමරයට පිවිසෙන්න.');
+                        setOpponentStatus('offline', 'ප්‍රතිවාදියාගේ සම්බන්ධතාවය නැති වී ඇත. නැවත සම්බන්ධ වෙමින්...');
                         updateStartButtonUI();
-                        addSystemMessage('ප්‍රතිවාදියාගේ සම්බන්ධතාවය අහිමි විය. නැවත කාමරයට සම්බන්ධ වීමට දෙදෙනාම නැවත පිවිසෙන්න.');
+                        addSystemMessage('සම්බන්ධතාවය අහිමි විය. එකම කාමරයට නැවත සම්බන්ධ වීමට උත්සාහ කරමින් පවතී.');
+                        if (!isHost) void beginGuestHandshake();
                     }
-                }, 4000);
+                }, 3000);
             };
 
             window.createRoom = async function() {
@@ -3243,7 +3349,7 @@ header {
                 roomName = room;
                 isHost = true;
                 roomPass = '';
-                localPeerId = toBase64Url(randomBytes(16));
+                localPeerId = getStablePeerId(room, name, 'host');
                 securePeerId = '';
                 securePeerName = '';
                 sessionEncryptionKey = null;
@@ -3285,8 +3391,9 @@ header {
                 myName = name;
                 roomName = room;
                 isHost = false;
+                guestRoomBusy = false;
                 roomPass = '';
-                localPeerId = toBase64Url(randomBytes(16));
+                localPeerId = getStablePeerId(room, name, 'guest');
                 securePeerId = '';
                 securePeerName = '';
                 sessionEncryptionKey = null;
@@ -3301,15 +3408,8 @@ header {
                     document.getElementById('room-pass-input').value = '';
                     connectMQTT(() => subscribeSecureTopic(async () => {
                         showLoading('කාමරයේ මුරපදය තහවුරු කරමින්...');
-                        await publishRaw({
-                            v: 2, type: 'HELLO', from: localPeerId,
-                            name: myName, nonce: pendingGuestNonce
-                        });
-                        clearGuestHandshakeTimer();
-                        guestHandshakeTimer = setTimeout(() => {
-                            hideLoading();
-                            alert('කාමරය හමු නොවීය හෝ මුරපදය නොගැළපේ. කාමර නම සහ Game මුරපදය නැවත පරීක්ෂා කරන්න.');
-                        }, 20000);
+                        startHeartbeat();
+                        await beginGuestHandshake();
                     }));
                 } catch (error) {
                     hideLoading();
@@ -3429,7 +3529,469 @@ header {
                 passGroup.appendChild(hint);
             }
 
+            async function restoreSavedRoomSessionV3() {
+                let saved;
+                try { saved = JSON.parse(sessionStorage.getItem(GPMP_RESUME_KEY_V3) || 'null'); }
+                catch (_) { saved = null; }
+                if (!saved || saved.v !== 3 || !saved.room || !saved.name ||
+                    !isPeerId(saved.localPeerId) || !saved.material) return;
+                if (!Number.isFinite(saved.expiresAt) || saved.expiresAt <= Date.now()) {
+                    try { sessionStorage.removeItem(GPMP_RESUME_KEY_V3); } catch (_) {}
+                    return;
+                }
+                try {
+                    myName = safeName(saved.name);
+                    roomName = normalizeRoomNameSecure(saved.room);
+                    isHost = saved.role === 'host';
+                    guestRoomBusy = false;
+                    if (!myName || roomName.length < 3 || !['host', 'guest'].includes(saved.role)) return;
+                    localPeerId = saved.localPeerId;
+                    securePeerId = '';
+                    securePeerName = '';
+                    sessionEncryptionKey = null;
+                    oppConnected = false;
+                    joinAccepted = false;
+                    pendingChallenges.clear();
+                    handshakeAttempts.clear();
+                    const material = fromBase64Url(saved.material);
+                    await installRoomKeyMaterial(material, roomName);
+                    material.fill(0);
+                    const nameInput = document.getElementById('player-name');
+                    const roomInput = document.getElementById('room-name-input');
+                    if (nameInput) nameInput.value = myName;
+                    if (roomInput) roomInput.value = roomName;
+                    if (typeof restoreGameStateV3 === 'function') restoreGameStateV3(saved.gameState);
+                    showLoading('පෙර ක්‍රීඩාව නැවත ලබාගනිමින්...');
+                    connectMQTT(() => subscribeSecureTopic(async () => {
+                        if (isHost) {
+                            hideLoading();
+                            enterGameScreen();
+                            startHeartbeat();
+                            setOpponentStatus('offline', 'ප්‍රතිවාදියා නැවත සම්බන්ධ වන තෙක් රැඳී සිටින්න...');
+                            if (roundActive && typeof startDeadlineTimerV3 === 'function') startDeadlineTimerV3();
+                            addSystemMessage('පෙර ක්‍රීඩා කාමරය නැවත ලබාගත්තා. ප්‍රතිවාදියා නැවත සම්බන්ධ වන තෙක් ක්‍රීඩාව සුරක්ෂිතව රඳවා ඇත.');
+                        } else {
+                            startHeartbeat();
+                            await beginGuestHandshake();
+                        }
+                    }));
+                } catch (error) {
+                    console.warn('Saved game session could not be restored:', error);
+                    hideLoading();
+                    try { sessionStorage.removeItem(GPMP_RESUME_KEY_V3); } catch (_) {}
+                }
+            }
+
+            setTimeout(() => { void restoreSavedRoomSessionV3(); }, 250);
+
         })();
+
+        /* ================================================================
+           RECONNECT + BROWSER SESSION RESTORE + SHARED DEADLINE (v3)
+           - Keeps current room keys and local game state in sessionStorage
+             for this browser tab only (expires after four idle hours).
+           - Never stores the user's plain-text game password.
+           - Uses one absolute round deadline so reconnects/tab sleeping do
+             not restart or independently drift the countdown.
+        ================================================================= */
+        let roundDeadlineAtV3 = 0;
+        let gameClockOffsetMsV3 = 0;
+        let gameClockOffsetSamplesV3 = [];
+        let pendingRoundDeadlineV3 = 0;
+        let lastTimerPersistV3 = 0;
+        let persistenceIntervalV3 = null;
+        let deadlineTimerActiveV3 = false;
+
+        function readResumeRecordV3() {
+            try { return JSON.parse(sessionStorage.getItem(GPMP_RESUME_KEY_V3) || 'null'); }
+            catch (_) { return null; }
+        }
+
+        function writeResumeRecordV3(record) {
+            try {
+                sessionStorage.setItem(GPMP_RESUME_KEY_V3, JSON.stringify(record));
+                return true;
+            } catch (error) {
+                console.warn('Temporary browser storage is unavailable:', error);
+                return false;
+            }
+        }
+
+        function saveSecureResumeCredentialsV3(details) {
+            const previous = readResumeRecordV3() || {};
+            writeResumeRecordV3({
+                ...previous,
+                v: 3,
+                room: details.room,
+                name: details.name,
+                role: details.role,
+                localPeerId: details.localPeerId,
+                material: details.material,
+                savedAt: Date.now(),
+                expiresAt: Date.now() + 4 * 60 * 60 * 1000
+            });
+        }
+
+        // The host clock is the shared game clock. Guests estimate its offset using PING/PONG.
+        function getGameClockNowV3() {
+            return Math.round(Date.now() + (isHost ? 0 : gameClockOffsetMsV3));
+        }
+
+        function captureGameStateV3() {
+            const answers = {};
+            CATEGORIES.forEach(cat => {
+                const input = document.getElementById(`in-${cat}`);
+                answers[cat] = input ? String(input.value || '').slice(0, 60) : '';
+            });
+            return {
+                totalRounds, usedLetters: [...usedLetters], currentLetter, roundNumber,
+                myTotalScore, oppTotalScore, nextTurnHost,
+                roundActive, roundEndsAt: roundDeadlineAtV3,
+                timeLeft, iPressedOK, oppPressedOK,
+                myAnswers: answers,
+                oppAnswers: oppAnswers ? { ...oppAnswers } : null,
+                myRejectedStatus: { ...myRejectedStatus },
+                oppRejectedStatus: { ...oppRejectedStatus },
+                myRequestedEndEarly, oppRequestedEndEarly,
+                roundScoredV2: Boolean(roundScoredV2),
+                roundHistoryV2: Array.isArray(roundHistoryV2) ? roundHistoryV2.map(item => ({ ...item })) : [],
+                myScoreByCategoryV2: { ...myScoreByCategoryV2 },
+                oppScoreByCategoryV2: { ...oppScoreByCategoryV2 },
+                gameOverShownV2: Boolean(gameOverShownV2),
+                earlyGameEndV2: Boolean(earlyGameEndV2)
+            };
+        }
+
+        function persistGameStateV3() {
+            const record = readResumeRecordV3();
+            if (!record || record.v !== 3 || !record.material) return;
+            try {
+                record.gameState = captureGameStateV3();
+                record.savedAt = Date.now();
+                record.expiresAt = Date.now() + 4 * 60 * 60 * 1000;
+                writeResumeRecordV3(record);
+            } catch (error) {
+                console.warn('Game state save skipped:', error);
+            }
+        }
+
+        function restoreGameStateV3(state) {
+            if (!state || typeof state !== 'object') return;
+            totalRounds = [3, 5, 10].includes(Number(state.totalRounds)) ? Number(state.totalRounds) : 5;
+            usedLetters = Array.isArray(state.usedLetters) ? state.usedLetters.filter(letter => ALL_LETTERS.includes(letter)).slice(0, 10) : [];
+            currentLetter = ALL_LETTERS.includes(state.currentLetter) ? state.currentLetter : '';
+            roundNumber = Number.isInteger(state.roundNumber) ? Math.max(0, Math.min(10, state.roundNumber)) : 0;
+            myTotalScore = Number.isFinite(state.myTotalScore) ? state.myTotalScore : 0;
+            oppTotalScore = Number.isFinite(state.oppTotalScore) ? state.oppTotalScore : 0;
+            nextTurnHost = typeof state.nextTurnHost === 'boolean' ? state.nextTurnHost : true;
+            roundActive = Boolean(state.roundActive);
+            roundDeadlineAtV3 = Number.isSafeInteger(state.roundEndsAt) ? state.roundEndsAt : 0;
+            timeLeft = roundActive && roundDeadlineAtV3 ? Math.max(0, Math.ceil((roundDeadlineAtV3 - getGameClockNowV3()) / 1000)) : 0;
+            iPressedOK = Boolean(state.iPressedOK);
+            oppPressedOK = Boolean(state.oppPressedOK);
+            oppAnswers = state.oppAnswers && typeof state.oppAnswers === 'object' ? { ...state.oppAnswers } : null;
+            myRejectedStatus = state.myRejectedStatus && typeof state.myRejectedStatus === 'object' ? { ...state.myRejectedStatus } : {};
+            oppRejectedStatus = state.oppRejectedStatus && typeof state.oppRejectedStatus === 'object' ? { ...state.oppRejectedStatus } : {};
+            myRequestedEndEarly = Boolean(state.myRequestedEndEarly);
+            oppRequestedEndEarly = Boolean(state.oppRequestedEndEarly);
+            roundScoredV2 = Boolean(state.roundScoredV2);
+            roundHistoryV2 = Array.isArray(state.roundHistoryV2) ? state.roundHistoryV2.slice(0, 10).map(item => ({
+                round: Number(item.round) || 0, my: Number(item.my) || 0, opp: Number(item.opp) || 0
+            })) : [];
+            myScoreByCategoryV2 = state.myScoreByCategoryV2 && typeof state.myScoreByCategoryV2 === 'object' ? { ...state.myScoreByCategoryV2 } : {};
+            oppScoreByCategoryV2 = state.oppScoreByCategoryV2 && typeof state.oppScoreByCategoryV2 === 'object' ? { ...state.oppScoreByCategoryV2 } : {};
+            gameOverShownV2 = Boolean(state.gameOverShownV2);
+            earlyGameEndV2 = Boolean(state.earlyGameEndV2);
+
+            CATEGORIES.forEach(cat => {
+                const input = document.getElementById(`in-${cat}`);
+                if (input) {
+                    input.value = state.myAnswers && typeof state.myAnswers[cat] === 'string' ? state.myAnswers[cat].slice(0, 60) : '';
+                    input.disabled = !roundActive || iPressedOK;
+                }
+                const oppCell = document.getElementById(`opp-cell-${cat}`);
+                if (oppCell) oppCell.textContent = oppAnswers && oppAnswers[cat] ? String(oppAnswers[cat]).slice(0, 60) : '—';
+            });
+            const roundSelect = document.getElementById('total-rounds-select');
+            if (roundSelect) roundSelect.value = String(totalRounds);
+            const letterEl = document.getElementById('current-letter');
+            if (letterEl) letterEl.textContent = currentLetter || '?';
+            const roundEl = document.getElementById('round-display-num');
+            if (roundEl) roundEl.textContent = `${roundNumber} / ${totalRounds}`;
+            const myScoreEl = document.getElementById('my-total-score');
+            const oppScoreEl = document.getElementById('opp-total-score');
+            if (myScoreEl) myScoreEl.textContent = String(myTotalScore);
+            if (oppScoreEl) oppScoreEl.textContent = String(oppTotalScore);
+            const okBtn = document.getElementById('ok-btn');
+            if (okBtn) {
+                okBtn.disabled = !roundActive || iPressedOK;
+                okBtn.textContent = iPressedOK ? 'ඔබේ පිළිතුරු යවා ඇත ✓' : (roundActive ? 'හරි (OK)' : 'වටය අවසන් ✓');
+            }
+            const endEarlyBtn = document.getElementById('end-early-btn');
+            if (endEarlyBtn) endEarlyBtn.style.display = roundActive ? 'inline-block' : 'none';
+            const timerEl = document.getElementById('timer-display');
+            if (timerEl) {
+                const mins = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+                const secs = (timeLeft % 60).toString().padStart(2, '0');
+                timerEl.textContent = `${mins}:${secs}`;
+            }
+            if (roundHistoryV2.length) refreshScoreTotalsV2();
+            const currentScore = roundHistoryV2.find(item => item.round === roundNumber);
+            if (currentScore) updateRoundPointsPanelV2(currentScore.my, currentScore.opp, 'මෙම වටයේ ලකුණු ගණනය කළා');
+            else updateRoundPointsPanelV2(null, null, 'පිළිතුරු සම්පූර්ණ වූ පසු පෙන්වයි');
+            if (roundScoredV2 && oppAnswers) renderCategoryScoresV2();
+            updateStartButtonUI();
+        }
+
+        const updateTimerDisplayBeforeDeadlineV3 = window.updateTimerDisplay;
+        window.updateTimerDisplay = function() {
+            if (roundActive && roundDeadlineAtV3 > 0) {
+                timeLeft = Math.max(0, Math.ceil((roundDeadlineAtV3 - getGameClockNowV3()) / 1000));
+            }
+            updateTimerDisplayBeforeDeadlineV3();
+        };
+
+        function tickRoundDeadlineV3() {
+            if (!roundActive || !roundDeadlineAtV3) return;
+            timeLeft = Math.max(0, Math.ceil((roundDeadlineAtV3 - getGameClockNowV3()) / 1000));
+            updateTimerDisplayBeforeDeadlineV3();
+            const now = Date.now();
+            if (now - lastTimerPersistV3 >= 1000) {
+                lastTimerPersistV3 = now;
+                persistGameStateV3();
+            }
+            if (timeLeft <= 0 && roundActive) {
+                if (timerInterval) clearInterval(timerInterval);
+                timerInterval = null;
+                endRound();
+            }
+        }
+
+        function startDeadlineTimerV3() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = null;
+            if (!roundActive || !roundDeadlineAtV3) return;
+            tickRoundDeadlineV3();
+            if (roundActive) timerInterval = setInterval(tickRoundDeadlineV3, 250);
+        }
+
+        function setRoundDeadlineV3(deadline) {
+            const candidate = Number(deadline);
+            roundDeadlineAtV3 = Number.isSafeInteger(candidate) && candidate > 0
+                ? candidate
+                : getGameClockNowV3() + Math.max(0, Number(timeLeft) || 0) * 1000;
+            startDeadlineTimerV3();
+            persistGameStateV3();
+        }
+
+        const setupRoundUIBeforeDeadlineV3 = window.setupRoundUI;
+        window.setupRoundUI = function(letter, round, turnHost, suppliedDeadline) {
+            roundDeadlineAtV3 = 0;
+            setupRoundUIBeforeDeadlineV3(letter, round, turnHost);
+            const deadline = Number(suppliedDeadline || pendingRoundDeadlineV3);
+            setRoundDeadlineV3(Number.isSafeInteger(deadline) && deadline > 0 ? deadline : getGameClockNowV3() + 240000);
+        };
+
+        const endRoundBeforeDeadlineV3 = window.endRound;
+        window.endRound = function() {
+            endRoundBeforeDeadlineV3();
+            if (!roundActive) {
+                if (timerInterval) clearInterval(timerInterval);
+                timerInterval = null;
+                roundDeadlineAtV3 = 0;
+                persistGameStateV3();
+            }
+        };
+
+        window.confirmStartRound = function() {
+            document.getElementById('confirm-start-modal').style.display = 'none';
+            if (!pendingRoundData) return;
+            const pending = pendingRoundData;
+            const roundEndsAt = getGameClockNowV3() + 240000;
+            usedLetters = pending.usedLetters;
+            totalRounds = pending.totalRounds;
+            sendData({
+                type: 'CONFIRM_START_ROUND', letter: pending.letter,
+                round: pending.round, usedLetters, totalRounds,
+                nextTurnHost: pending.nextTurnHost, roundEndsAt
+            });
+            setupRoundUI(pending.letter, pending.round, pending.nextTurnHost, roundEndsAt);
+            showNotification(`වටය ${pending.round} ආරම්භ විය! අකුර: "${pending.letter}"`);
+            pendingRoundData = null;
+            persistGameStateV3();
+        };
+
+        window.confirmChangeLetter = function() {
+            document.getElementById('confirm-change-modal').style.display = 'none';
+            if (!pendingChangeLetter) return;
+            currentLetter = pendingChangeLetter;
+            if (!usedLetters.includes(currentLetter)) usedLetters.push(currentLetter);
+            document.getElementById('current-letter').textContent = currentLetter;
+            const roundEndsAt = getGameClockNowV3() + 240000;
+            setRoundDeadlineV3(roundEndsAt);
+            sendData({ type: 'CONFIRM_CHANGE_LETTER', letter: currentLetter, roundEndsAt, round: roundNumber });
+            addSystemMessage(`අකුර ${currentLetter} ලෙස වෙනස් කළා. ටයිමරය නැවත මුල සිට ආරම්භ වුණා.`);
+            showNotification(`නව අකුර: ${currentLetter}`);
+            pendingChangeLetter = '';
+            persistGameStateV3();
+        };
+
+        window.pressOK = function() {
+            if (!roundActive || iPressedOK) return;
+            const myAns = getMyAnswers();
+            const missing = CATEGORIES.filter(cat => !myAns[cat]);
+            if (missing.length) {
+                const firstMissing = document.getElementById(`in-${missing[0]}`);
+                alert('හරි (OK) එබීමට පෙර පිළිතුරු කොටු 6ම පුරවන්න.');
+                if (firstMissing) firstMissing.focus();
+                return;
+            }
+            iPressedOK = true;
+            lockInputs();
+            document.getElementById('ok-btn').textContent = 'ඔබේ පිළිතුරු යවා ඇත ✓';
+            if (!oppAnswers && timeLeft > 60) {
+                roundDeadlineAtV3 = getGameClockNowV3() + 60000;
+                startDeadlineTimerV3();
+                addSystemMessage('ඔබ පිළිතුරු යැවූ නිසා ඉතිරි කාලය තත්පර 60ක් කළා.');
+            }
+            sendData({ type: 'PLAYER_OK', answers: myAns, round: roundNumber, roundEndsAt: roundDeadlineAtV3 });
+            if (oppAnswers) endRound();
+            persistGameStateV3();
+        };
+
+        const handleIncomingDataBeforeDeadlineV3 = window.handleIncomingData;
+        window.handleIncomingData = function(data) {
+            if (!data || typeof data !== 'object') return;
+            if (data.type === 'PING' && isHost && Number.isSafeInteger(data.sentAt)) {
+                sendData({ type: 'PONG', sentAt: data.sentAt, peerNow: Date.now() });
+            } else if (data.type === 'PONG' && !isHost && Number.isSafeInteger(data.sentAt) && Number.isSafeInteger(data.peerNow)) {
+                const receivedAt = Date.now();
+                const rtt = receivedAt - data.sentAt;
+                if (rtt >= 0 && rtt < 5000) {
+                    const estimate = data.peerNow - (data.sentAt + receivedAt) / 2;
+                    gameClockOffsetSamplesV3.push(estimate);
+                    if (gameClockOffsetSamplesV3.length > 7) gameClockOffsetSamplesV3.shift();
+                    const sorted = [...gameClockOffsetSamplesV3].sort((a, b) => a - b);
+                    gameClockOffsetMsV3 = sorted[Math.floor(sorted.length / 2)];
+                    if (roundActive && roundDeadlineAtV3) tickRoundDeadlineV3();
+                }
+            }
+            if (data.type === 'CONFIRM_START_ROUND') {
+                pendingRoundDeadlineV3 = Number.isSafeInteger(Number(data.roundEndsAt)) && Number(data.roundEndsAt) > 0
+                    ? Number(data.roundEndsAt) : getGameClockNowV3() + 240000;
+                try { return handleIncomingDataBeforeDeadlineV3(data); }
+                finally { pendingRoundDeadlineV3 = 0; }
+            }
+            if (data.type === 'STATE_SYNC') {
+                receivePeerStateV3(data);
+                persistGameStateV3();
+                return;
+            }
+            const result = handleIncomingDataBeforeDeadlineV3(data);
+            if (data.type === 'PLAYER_OK' && Number.isSafeInteger(Number(data.roundEndsAt)) &&
+                Number(data.round) === roundNumber && roundActive) {
+                setRoundDeadlineV3(Number(data.roundEndsAt));
+            } else if (data.type === 'CONFIRM_CHANGE_LETTER' &&
+                Number.isSafeInteger(Number(data.roundEndsAt)) && Number(data.round) === roundNumber && roundActive) {
+                setRoundDeadlineV3(Number(data.roundEndsAt));
+            }
+            if (data.type === 'FINAL_ANSWERS' && !roundActive) {
+                if (timerInterval) clearInterval(timerInterval);
+                timerInterval = null;
+                roundDeadlineAtV3 = 0;
+            }
+            persistGameStateV3();
+            return result;
+        };
+
+        function receivePeerStateV3(data) {
+            if (!data || !Number.isInteger(data.round) || data.round < 0) return;
+            if (data.round > roundNumber && data.round > 0) {
+                totalRounds = data.totalRounds;
+                usedLetters = [...data.usedLetters];
+                currentLetter = data.letter;
+                roundNumber = data.round;
+                nextTurnHost = data.nextTurnHost !== false;
+                roundScoredV2 = false;
+                myScoreByCategoryV2 = {};
+                oppScoreByCategoryV2 = {};
+                oppAnswers = null;
+                iPressedOK = false;
+                oppPressedOK = false;
+                window.setupRoundUI(currentLetter, roundNumber, nextTurnHost, data.roundEndsAt);
+            }
+            if (data.round !== roundNumber) return;
+            if (data.roundActive && roundActive && data.roundEndsAt > 0) {
+                setRoundDeadlineV3(data.roundEndsAt);
+            }
+            if ((data.iPressedOK || !data.roundActive) && data.answers) {
+                oppPressedOK = true;
+                oppAnswers = { ...data.answers };
+                CATEGORIES.forEach(cat => {
+                    const cell = document.getElementById(`opp-cell-${cat}`);
+                    if (cell) cell.textContent = oppAnswers[cat] || '(හිස්)';
+                });
+            }
+            if (!data.roundActive && roundActive) {
+                if (data.answers) {
+                    oppAnswers = { ...data.answers };
+                    CATEGORIES.forEach(cat => {
+                        const cell = document.getElementById(`opp-cell-${cat}`);
+                        if (cell) cell.textContent = oppAnswers[cat] || '(හිස්)';
+                    });
+                }
+                endRound();
+            } else if (iPressedOK && oppAnswers && roundActive) {
+                endRound();
+            }
+            if (roundScoredV2 && oppAnswers) renderCategoryScoresV2();
+        }
+
+        window.__onSecurePeerConnectedV3 = function() {
+            try {
+                const state = captureGameStateV3();
+                const safeAnswers = (iPressedOK || !roundActive) ? state.myAnswers : null;
+                sendData({
+                    type: 'STATE_SYNC', round: roundNumber, totalRounds,
+                    letter: currentLetter, usedLetters: [...usedLetters],
+                    nextTurnHost, roundActive, roundEndsAt: roundDeadlineAtV3,
+                    iPressedOK, answers: safeAnswers,
+                    myTotalScore, oppTotalScore
+                });
+                if (roundNumber > 0 && (!roundActive || iPressedOK)) {
+                    sendData({ type: 'FINAL_ANSWERS', answers: state.myAnswers, round: roundNumber });
+                }
+                persistGameStateV3();
+            } catch (error) {
+                console.warn('Reconnect state sync skipped:', error);
+            }
+        };
+
+        const enterGameScreenBeforePersistenceV3 = window.enterGameScreen;
+        window.enterGameScreen = function() {
+            enterGameScreenBeforePersistenceV3();
+            if (roundActive && roundDeadlineAtV3) startDeadlineTimerV3();
+            if (!persistenceIntervalV3) {
+                persistenceIntervalV3 = setInterval(persistGameStateV3, 1000);
+                CATEGORIES.forEach(cat => {
+                    const input = document.getElementById(`in-${cat}`);
+                    if (input && input.dataset.resumeSaveReady !== '1') {
+                        input.dataset.resumeSaveReady = '1';
+                        input.addEventListener('input', persistGameStateV3);
+                    }
+                });
+                document.addEventListener('visibilitychange', persistGameStateV3);
+                window.addEventListener('pagehide', persistGameStateV3);
+                window.addEventListener('beforeunload', persistGameStateV3);
+            }
+            persistGameStateV3();
+        };
+
+        function clearGameSessionAndReloadV3() {
+            try { sessionStorage.removeItem(GPMP_RESUME_KEY_V3); } catch (_) {}
+            if (persistenceIntervalV3) clearInterval(persistenceIntervalV3);
+            location.reload();
+        }
 
     </script>
 </body>
