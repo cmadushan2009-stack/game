@@ -384,6 +384,178 @@
             gap: 15px;
         }
     </style>
+
+    <style id="premium-game-theme">
+        :root {
+            --primary: #5b4bdb;
+            --primary-hover: #4638bd;
+            --secondary: #0eaa83;
+            --danger: #e34c64;
+            --warning: #f2b84b;
+            --bg: #f4f5fc;
+            --card: #ffffff;
+            --text: #20243a;
+            --border: #e7e9f3;
+            --muted: #737991;
+            --shadow: 0 18px 45px rgba(42, 47, 104, .09);
+        }
+        html { scroll-behavior: smooth; }
+        body {
+            background:
+                radial-gradient(circle at 8% 0%, rgba(116, 101, 240, .12), transparent 28rem),
+                radial-gradient(circle at 96% 12%, rgba(21, 190, 151, .09), transparent 24rem),
+                var(--bg);
+            color: var(--text);
+        }
+        header {
+            position: relative;
+            padding: 1.05rem clamp(1rem, 4vw, 2.5rem);
+            background: linear-gradient(115deg, #4739b9 0%, #6250dc 52%, #7768ed 100%);
+            box-shadow: 0 8px 28px rgba(65, 53, 174, .22);
+        }
+        header h2 { font-size: clamp(1.05rem, 2.5vw, 1.35rem) !important; letter-spacing: .1px; }
+        header small { display: inline-block; margin-top: 4px; opacity: .86 !important; }
+        .status-badge { border: 1px solid rgba(255,255,255,.2); backdrop-filter: blur(8px); }
+        .container { max-width: 1320px; margin: clamp(1rem, 3vw, 2rem) auto; padding: 0 clamp(.75rem, 2vw, 1.25rem); }
+        #lobby-screen {
+            max-width: 510px;
+            margin: clamp(1.5rem, 7vh, 4rem) auto;
+            padding: clamp(1.4rem, 4vw, 2.2rem);
+            border: 1px solid rgba(255,255,255,.9);
+            border-radius: 24px;
+            box-shadow: var(--shadow);
+            position: relative;
+            overflow: hidden;
+        }
+        #lobby-screen::before {
+            content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px;
+            background: linear-gradient(90deg, #5b4bdb, #16b995, #f2b84b);
+        }
+        #lobby-screen h3 { font-size: 1.35rem; margin-top: .35rem; }
+        .input-group { margin-bottom: 1.15rem; }
+        label { color: #454b65; margin-bottom: .45rem; }
+        input[type="text"], input[type="password"], select, td input {
+            min-height: 44px; border: 1px solid #dfe2ef; border-radius: 11px;
+            padding: .72rem .85rem; background: #fbfcff; color: var(--text);
+            transition: border-color .18s, box-shadow .18s, background .18s;
+        }
+        input:focus, select:focus, td input:focus {
+            border-color: #786be9; outline: none; background: #fff;
+            box-shadow: 0 0 0 4px rgba(91,75,219,.11);
+        }
+        .btn {
+            min-height: 44px; border-radius: 11px; box-shadow: 0 5px 12px rgba(25,30,70,.08);
+            transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+        }
+        .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(25,30,70,.13); filter: brightness(1.03); }
+        .btn:active:not(:disabled) { transform: translateY(0) scale(.985); }
+        .btn-primary { background: linear-gradient(135deg, #5d4cdd, #7668ed); }
+        .btn-secondary { background: linear-gradient(135deg, #0ba77f, #18c29a); }
+        .btn-warning { background: linear-gradient(135deg, #f6c45f, #f2ad35); color: #3a2b0b; }
+        .btn-danger { background: linear-gradient(135deg, #e34c64, #f06b78); }
+        #game-screen { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 1.2rem; align-items: start; }
+        .card { border: 1px solid rgba(231,233,243,.95); border-radius: 20px; padding: clamp(1rem, 2.2vw, 1.55rem); box-shadow: var(--shadow); }
+        .scoreboard {
+            gap: .7rem; background: linear-gradient(135deg, #f6f5ff, #f1f8ff);
+            padding: .8rem; border: 1px solid #e8e7fb; border-radius: 16px;
+        }
+        .score-item { flex: 1; min-width: 0; padding: .55rem .35rem; border-radius: 12px; }
+        .score-item:first-child { background: rgba(255,255,255,.76); }
+        .score-item:last-child { background: rgba(255,255,255,.76); }
+        .score-item > div:first-child { color: #555d79; font-size: .9rem; overflow-wrap: anywhere; }
+        .score-val { font-size: clamp(1.45rem, 3vw, 1.9rem); color: #5548cf; font-variant-numeric: tabular-nums; }
+        .round-points-panel {
+            margin: 1rem 0 1.2rem; padding: 1rem; border: 1px solid #e5e4fa; border-radius: 16px;
+            background: linear-gradient(130deg, #fbfaff 0%, #f4f8ff 100%);
+        }
+        .round-points-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:.7rem; }
+        .round-points-heading strong { color:#343957; font-size:.98rem; }
+        .round-points-heading small { color:var(--muted); font-size:.76rem; }
+        .round-points-grid { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:.65rem; }
+        .round-point-card { padding:.7rem .8rem; border-radius:13px; background:#fff; border:1px solid #ececf6; min-width:0; }
+        .round-point-card span { display:block; color:#727891; font-size:.8rem; overflow-wrap:anywhere; }
+        .round-point-card strong { display:block; margin-top:2px; font-size:1.55rem; line-height:1.35; color:#5145c8; font-variant-numeric:tabular-nums; }
+        .round-point-card.opponent strong { color:#0b9b78; }
+        .round-vs { color:#9ba0b4; font-size:.78rem; font-weight:700; }
+        .score-legend { display:flex; flex-wrap:wrap; gap:.45rem; margin-top:.75rem; }
+        .legend-pill { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; background:#fff; border:1px solid #ececf5; color:#666d85; font-size:.72rem; }
+        .round-score-history { display:flex; flex-wrap:wrap; gap:.42rem; margin-top:.7rem; }
+        .round-history-chip { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border-radius:9px; background:#fff; border:1px solid #e7e9f3; color:#6a7088; font-size:.7rem; }
+        .round-history-chip b { color:#5145c8; font-size:.75rem; }
+        .legend-pill b { color:#5145c8; }
+        .game-header { background: linear-gradient(120deg, #f0efff, #f1f8ff); border:1px solid #e4e5fa; border-radius:16px; margin-bottom:1rem; }
+        .current-letter { width:60px; height:60px; border-radius:16px; background:linear-gradient(145deg,#5b4bdb,#8172f1); box-shadow:0 8px 18px rgba(91,75,219,.25); font-size:1.9rem; }
+        .timer-box { border-radius:13px; border-width:1px; box-shadow:0 4px 12px rgba(227,76,100,.08); font-variant-numeric:tabular-nums; }
+        .table-responsive { border:1px solid var(--border); border-radius:14px; overflow-x:auto; background:#fff; }
+        table { margin:0; min-width:590px; border-collapse:separate; border-spacing:0; }
+        th, td { border:0; border-bottom:1px solid #edf0f6; padding:.75rem .65rem; vertical-align:middle; }
+        th { background:#f7f7fe; color:#5145c8; font-size:.82rem; position:sticky; top:0; z-index:1; }
+        th:first-child { border-top-left-radius:12px; }
+        th:last-child { border-top-right-radius:12px; }
+        tbody tr:last-child td { border-bottom:0; }
+        tbody tr:hover { background:#fafaff; }
+        td:first-child { color:#454b65; font-size:.88rem; font-weight:700; }
+        td input { min-height:40px; width:100%; padding:.55rem .65rem; }
+        td input:disabled { background:#f3f5fa; border-color:#e8eaf1; }
+        .opp-ans-cell { min-width:155px; font-size:.86rem; color:#414762; cursor:default; border-radius:8px; user-select:none; }
+        .opp-ans-cell.scorable { cursor:pointer; }
+        .opp-ans-cell.scorable::after { content:"ලකුණු සැකසීමට ඔබාගෙන සිටින්න"; display:block; margin-top:4px; color:#858ba2; font-size:.66rem; }
+        .result-badge { min-width:38px; text-align:center; padding:4px 8px; border-radius:999px; font-size:.76rem; margin-left:5px; }
+        .score-10 { background:#d9f8ed; color:#087a5d; }
+        .score-5 { background:#fff2d4; color:#95630b; }
+        .score-0 { background:#ffe3e8; color:#a52d45; }
+        .rejected-word { text-decoration:line-through; color:#cf4059; background:#fff0f2; }
+        #ok-btn, #end-early-btn { min-height:47px; }
+        .chat-container { position:sticky; top:1rem; height:min(620px, calc(100vh - 2rem)); min-height:390px; }
+        .chat-container h4 { color:#4e43c4 !important; }
+        .chat-messages { background:#f7f8fd; border:1px solid #eceef6; border-radius:14px; }
+        .msg { border-radius:14px; line-height:1.5; }
+        .msg.me { background:linear-gradient(135deg,#5b4bdb,#7668ed); }
+        .msg.opponent { background:#e9edf7; }
+        .msg.system { border:1px solid #f4e2af; }
+        .chat-input-area input { min-width:0; }
+        #notification-banner { border-radius:12px; box-shadow:0 12px 30px rgba(20,30,70,.2); }
+        .modal-overlay { backdrop-filter:blur(7px); background:rgba(25,28,55,.58); }
+        .modal-card { border:1px solid rgba(255,255,255,.85); border-radius:22px; box-shadow:0 25px 70px rgba(16,20,60,.28); }
+        #gameover-screen .modal-card { max-width:470px; }
+        #winner-announcement { line-height:1.55; }
+        .score-choice-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:.6rem; margin:1.15rem 0; }
+        .score-choice { min-height:82px; border:1px solid #e7e9f3; border-radius:15px; background:#fafbff; color:#303650; font:inherit; cursor:pointer; transition:.16s ease; }
+        .score-choice:hover { transform:translateY(-2px); box-shadow:0 8px 18px rgba(35,40,85,.1); }
+        .score-choice strong { display:block; font-size:1.45rem; }
+        .score-choice span { display:block; font-size:.72rem; margin-top:3px; }
+        .score-choice.choice-0 { background:#fff2f4; border-color:#ffd7de; color:#ad344d; }
+        .score-choice.choice-5 { background:#fff8e9; border-color:#f8e6bb; color:#91610e; }
+        .score-choice.choice-10 { background:#eafbf5; border-color:#c9f0e2; color:#087a5d; }
+        .score-modal-symbol { display:grid; place-items:center; width:52px; height:52px; border-radius:16px; margin:0 auto 1rem; background:#f0efff; font-size:1.5rem; }
+        .score-history-note { color:var(--muted); font-size:.76rem; text-align:center; margin-top:.6rem; }
+        #finish-game-btn { display:none; width:100%; margin-top:.85rem; background:linear-gradient(135deg,#5b4bdb,#7668ed); }
+        @media (max-width: 900px) {
+            #game-screen { grid-template-columns:1fr; }
+            .chat-container { position:static; height:430px; min-height:350px; }
+        }
+        @media (max-width: 560px) {
+            header { align-items:flex-start; }
+            .status-badge { width:100%; justify-content:center; }
+            .card { border-radius:16px; }
+            .scoreboard { padding:.55rem; gap:.25rem; }
+            .score-item { padding:.4rem .15rem; }
+            .score-item > div:first-child { font-size:.76rem; }
+            .round-points-panel { padding:.75rem; }
+            .round-point-card { padding:.55rem; }
+            .round-point-card strong { font-size:1.3rem; }
+            .game-header { align-items:flex-start; }
+            .timer-box { font-size:1.25rem; padding:.45rem .7rem; }
+            .letter-box { gap:8px; }
+            #start-controls { max-width:220px; }
+            #total-rounds-select { width:100px !important; }
+            .score-choice { min-height:74px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior:auto !important; transition:none !important; animation:none !important; }
+        }
+    </style>
+
 </head>
 <body>
 
@@ -433,6 +605,7 @@
                     <div id="final-opp-score" style="font-size: 1.8rem; font-weight: 700; color: var(--primary);">0</div>
                 </div>
             </div>
+            <button class="btn btn-secondary" id="download-certificate-btn" onclick="downloadGameCertificate()" style="margin-bottom:.7rem;">🏅 සහතිකය රූපයක් ලෙස බාගන්න (PNG)</button>
             <button class="btn btn-primary" onclick="location.reload()">මුල් පිටුවට යන්න</button>
         </div>
     </div>
@@ -465,7 +638,7 @@
 
             <div class="input-group">
                 <label>මුරපදය (Password):</label>
-                <input type="password" id="room-pass-input" placeholder="මුරපදය ඇතුළත් කරන්න">
+                <input type="password" id="room-pass-input" placeholder="අවම අකුරු 5ක් ඇතුළත් කරන්න" minlength="5" maxlength="128">
             </div>
 
             <button class="btn btn-primary" style="margin-bottom: 0.8rem;" onclick="createRoom()">නව කාමරයක් සාදන්න (Host)</button>
@@ -490,10 +663,36 @@
                     </div>
                 </div>
 
+                <section class="round-points-panel" aria-label="වටයේ ලකුණු පුවරුව">
+                    <div class="round-points-heading">
+                        <strong>✨ මේ වටයේ ලකුණු</strong>
+                        <small id="round-score-status">පිළිතුරු සම්පූර්ණ වූ පසු පෙන්වයි</small>
+                    </div>
+                    <div class="round-points-grid">
+                        <div class="round-point-card">
+                            <span id="round-my-name">ඔබ</span>
+                            <strong id="round-my-points">—</strong>
+                        </div>
+                        <div class="round-vs">VS</div>
+                        <div class="round-point-card opponent">
+                            <span id="round-opp-name">ප්‍රතිවාදියා</span>
+                            <strong id="round-opp-points">—</strong>
+                        </div>
+                    </div>
+                    <div class="score-legend">
+                        <span class="legend-pill"><b>+10</b> වෙනස් නිවැරදි පිළිතුර</span>
+                        <span class="legend-pill"><b>+5</b> එකම පිළිතුර</span>
+                        <span class="legend-pill"><b>0</b> වැරදි / හිස් පිළිතුර</span>
+                    </div>
+                    <div id="round-score-history" class="round-score-history" aria-label="වට අනුව ලකුණු ඉතිහාසය"></div>
+                    <div class="score-history-note">ප්‍රතිවාදියාගේ පිළිතුර මත තත්පර 1.2ක් ඔබාගෙන සිට ලකුණු 0 / 5 / 10 ලෙස සකස් කළ හැක</div>
+                    <button id="finish-game-btn" class="btn btn-primary" type="button" onclick="showGameOverScreen()">තරගයේ අවසන් ප්‍රතිඵල බලන්න 🏆</button>
+                </section>
+
                 <div class="game-header">
                     <div class="letter-box">
                         <div style="display: flex; flex-direction: column; gap: 4px;">
-                            <div style="font-size: 0.85rem; color: #4b5563;">තෝරාගත් අකුර (Hold 5s to Change):</div>
+                            <div style="font-size: 0.85rem; color: #4b5563;">තෝරාගත් අකුර (තත්පර 5ක් ඔබාගෙන වෙනස් කරන්න):</div>
                             <div id="start-controls" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                                 <select id="total-rounds-select" style="padding: 4px; font-size: 0.85rem; width: 110px;">
                                     <option value="3">වට 3ක්</option>
@@ -516,7 +715,7 @@
                             <tr>
                                 <th class="col-category">වර්ගය</th>
                                 <th class="col-my-answer">ඔබේ පිළිතුර</th>
-                                <th class="col-opp-answer">ප්‍රතිවාදියා (තත්පර 5ක් ඔබාගෙන සිටින්න)</th>
+                                <th class="col-opp-answer">ප්‍රතිවාදියාගේ පිළිතුර</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -569,6 +768,21 @@
                     <button class="btn btn-primary" onclick="sendChat()">යවන්න</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    
+    <div id="score-adjust-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="score-modal-title">
+        <div class="modal-card" style="max-width:390px;">
+            <div class="score-modal-symbol">⚖️</div>
+            <h3 id="score-modal-title" style="color:var(--primary); margin-bottom:.45rem;">පිළිතුරට ලකුණු දෙන්න</h3>
+            <p id="score-modal-description" style="color:#737991; font-size:.88rem; line-height:1.6;">මෙම පිළිතුරට ලබාදිය යුතු ලකුණු තෝරන්න.</p>
+            <div class="score-choice-grid">
+                <button class="score-choice choice-0" type="button" data-points="0"><strong>0</strong><span>ලකුණු නැත</span></button>
+                <button class="score-choice choice-5" type="button" data-points="5"><strong>5</strong><span>අර්ධ ලකුණු</span></button>
+                <button class="score-choice choice-10" type="button" data-points="10"><strong>10</strong><span>සම්පූර්ණ ලකුණු</span></button>
+            </div>
+            <button class="btn" type="button" onclick="closeScoreAdjust()" style="background:#eef0f7; color:#555b72; box-shadow:none;">අවලංගු කරන්න</button>
         </div>
     </div>
 
@@ -670,7 +884,7 @@
 
             if (!myName) return alert('කරුණාකර ඔබේ නම ඇතුළත් කරන්න!');
             if (!roomName) return alert('කරුණාකර කාමරයේ නම ඇතුළත් කරන්න!');
-            if (!roomPass) return alert('කරුණාකර මුරපදය ඇතුළත් කරන්න!');
+            if (roomPass.length < 5) return alert('මුරපදය අවම වශයෙන් අකුරු 5ක් විය යුතුයි!');
 
             isHost = true;
 
@@ -693,14 +907,14 @@
 
             if (!myName) return alert('කරුණාකර ඔබේ නම ඇතුළත් කරන්න!');
             if (!roomName) return alert('කරුණාකර කාමරයේ නම ඇතුළත් කරන්න!');
-            if (!roomPass) return alert('කරුණාකර මුරපදය ඇතුළත් කරන්න!');
+            if (roomPass.length < 5) return alert('මුරපදය අවම වශයෙන් අකුරු 5ක් විය යුතුයි!');
 
             isHost = false;
 
             connectMQTT(() => {
                 client.subscribe(`gpmp/room/${roomName}`, (err) => {
                     if (!err) {
-                        sendData({ type: 'JOIN_REQUEST', name: myName, password: roomPass });
+                        // Legacy plaintext JOIN_REQUEST disabled. Secure v2 uses a nonce-based proof instead.
                     }
                 });
             });
@@ -1337,6 +1551,1282 @@
             box.appendChild(div);
             box.scrollTop = box.scrollHeight;
         }
+
+
+        // --- Stability, scoring and interaction improvements ---
+        let roundScoredV2 = false;
+        let roundHistoryV2 = [];
+        let myScoreByCategoryV2 = {};
+        let oppScoreByCategoryV2 = {};
+        let currentScoreCategoryV2 = '';
+        let scoreModalEventsReadyV2 = false;
+        let gameOverShownV2 = false;
+        let earlyGameEndV2 = false;
+        let lastScoreMessageRoundV2 = -1;
+
+        const setupRoundUIOriginalV2 = setupRoundUI;
+        const showGameOverScreenOriginalV2 = showGameOverScreen;
+        const handleIncomingDataOriginalV2 = handleIncomingData;
+
+        function updateRoundPointsPanelV2(myPoints, oppPoints, statusText) {
+            const myEl = document.getElementById('round-my-points');
+            const oppEl = document.getElementById('round-opp-points');
+            const statusEl = document.getElementById('round-score-status');
+            const myNameEl = document.getElementById('round-my-name');
+            const oppNameEl = document.getElementById('round-opp-name');
+            if (myEl) myEl.textContent = myPoints === null ? '—' : String(myPoints);
+            if (oppEl) oppEl.textContent = oppPoints === null ? '—' : String(oppPoints);
+            if (statusEl) statusEl.textContent = statusText || '';
+            if (myNameEl) myNameEl.textContent = myName || 'ඔබ';
+            if (oppNameEl) oppNameEl.textContent = oppName || 'ප්‍රතිවාදියා';
+        }
+
+        function refreshScoreTotalsV2() {
+            myTotalScore = roundHistoryV2.reduce((sum, round) => sum + round.my, 0);
+            oppTotalScore = roundHistoryV2.reduce((sum, round) => sum + round.opp, 0);
+            document.getElementById('my-total-score').textContent = String(myTotalScore);
+            document.getElementById('opp-total-score').textContent = String(oppTotalScore);
+            const historyBox = document.getElementById('round-score-history');
+            if (historyBox) {
+                historyBox.replaceChildren();
+                [...roundHistoryV2].sort((a, b) => a.round - b.round).forEach(item => {
+                    const chip = document.createElement('span');
+                    chip.className = 'round-history-chip';
+                    const roundLabel = document.createElement('b');
+                    roundLabel.textContent = `වට ${item.round}`;
+                    const scoreLabel = document.createElement('span');
+                    scoreLabel.textContent = `${myName || 'ඔබ'} ${item.my} : ${item.opp} ${oppName || 'ප්‍රතිවාදියා'}`;
+                    chip.append(roundLabel, scoreLabel);
+                    historyBox.appendChild(chip);
+                });
+            }
+        }
+
+        function saveCurrentRoundScoreV2(myPoints, oppPoints) {
+            const entry = roundHistoryV2.find(item => item.round === roundNumber);
+            if (entry) {
+                entry.my = myPoints;
+                entry.opp = oppPoints;
+            } else {
+                roundHistoryV2.push({ round: roundNumber, my: myPoints, opp: oppPoints });
+            }
+            refreshScoreTotalsV2();
+            updateRoundPointsPanelV2(myPoints, oppPoints, 'මෙම වටයේ ලකුණු ගණනය කළා');
+        }
+
+        function renderCategoryScoresV2() {
+            if (!roundScoredV2 || !oppAnswers) return;
+            let myRound = 0;
+            let oppRound = 0;
+            CATEGORIES.forEach(cat => {
+                const mine = (getMyAnswers()[cat] || '').trim();
+                const theirs = String(oppAnswers[cat] || '').trim();
+                const baseMy = myScoreByCategoryV2[cat] ?? 0;
+                const baseOpp = oppScoreByCategoryV2[cat] ?? 0;
+                const myPts = Number.isInteger(myScoreByCategoryV2[cat]) ? myScoreByCategoryV2[cat] : baseMy;
+                const oppPts = Number.isInteger(oppScoreByCategoryV2[cat]) ? oppScoreByCategoryV2[cat] : baseOpp;
+                myRound += myPts;
+                oppRound += oppPts;
+
+                const myInput = document.getElementById(`in-${cat}`);
+                if (myInput) {
+                    myInput.style.textDecoration = oppRejectedStatus[cat] || myPts === 0 ? 'line-through' : 'none';
+                    myInput.style.backgroundColor = (oppRejectedStatus[cat] || myPts === 0) ? '#fff0f2' : '#f3f5fa';
+                }
+                const oppCell = document.getElementById(`opp-cell-${cat}`);
+                if (oppCell) {
+                    const safeWord = document.createElement('span');
+                    safeWord.textContent = theirs || '(හිස්)';
+                    if (myRejectedStatus[cat] || oppPts === 0) safeWord.className = 'rejected-word';
+                    const badge = document.createElement('span');
+                    badge.className = `result-badge score-${oppPts}`;
+                    badge.textContent = `+${oppPts}`;
+                    const mineNote = document.createElement('div');
+                    mineNote.style.cssText = 'font-size:.72rem;color:#5145c8;margin-top:4px;font-weight:600';
+                    mineNote.textContent = `ඔබට: +${myPts}`;
+                    oppCell.replaceChildren(safeWord, badge, mineNote);
+                    oppCell.classList.add('scorable');
+                    oppCell.title = 'ලකුණු වෙනස් කිරීමට තත්පර 1.2ක් ඔබාගෙන සිටින්න';
+                }
+            });
+            saveCurrentRoundScoreV2(myRound, oppRound);
+        }
+
+        window.setupRoundUI = function(letter, round, turnHost) {
+            setupRoundUIOriginalV2(letter, round, turnHost);
+            roundScoredV2 = false;
+            myScoreByCategoryV2 = {};
+            oppScoreByCategoryV2 = {};
+            lastScoreMessageRoundV2 = -1;
+            updateRoundPointsPanelV2(null, null, 'පිළිතුරු සම්පූර්ණ වූ පසු පෙන්වයි');
+            const scoreModal = document.getElementById('score-adjust-modal');
+            if (scoreModal) scoreModal.style.display = 'none';
+            const finishButton = document.getElementById('finish-game-btn');
+            if (finishButton) finishButton.style.display = 'none';
+            document.querySelectorAll('.opp-ans-cell').forEach(cell => {
+                cell.classList.remove('scorable');
+                cell.textContent = '—';
+            });
+        }
+
+        function calculateScores() {
+            if (!oppAnswers || roundScoredV2) return;
+            const myAns = getMyAnswers();
+            let myRoundScore = 0;
+            let oppRoundScore = 0;
+            myScoreByCategoryV2 = {};
+            oppScoreByCategoryV2 = {};
+
+            CATEGORIES.forEach(cat => {
+                const mine = String(myAns[cat] || '').trim();
+                const theirs = String(oppAnswers[cat] || '').trim();
+                const mineNorm = normalizeWord(mine);
+                const theirsNorm = normalizeWord(theirs);
+                const myValid = mine.length > 0 && (mine.startsWith(currentLetter) || mineNorm.startsWith(currentLetter)) && !oppRejectedStatus[cat];
+                const oppValid = theirs.length > 0 && (theirs.startsWith(currentLetter) || theirsNorm.startsWith(currentLetter)) && !myRejectedStatus[cat];
+                let myPts = 0;
+                let oppPts = 0;
+                if (myValid && oppValid) {
+                    if (mine === theirs || mineNorm === theirsNorm) {
+                        myPts = 5;
+                        oppPts = 5;
+                    } else {
+                        myPts = 10;
+                        oppPts = 10;
+                    }
+                } else if (myValid) {
+                    myPts = 10;
+                } else if (oppValid) {
+                    oppPts = 10;
+                }
+                myScoreByCategoryV2[cat] = myPts;
+                oppScoreByCategoryV2[cat] = oppPts;
+                myRoundScore += myPts;
+                oppRoundScore += oppPts;
+            });
+
+            roundScoredV2 = true;
+            renderCategoryScoresV2();
+            if (lastScoreMessageRoundV2 !== roundNumber) {
+                lastScoreMessageRoundV2 = roundNumber;
+                addSystemMessage(`වටය ${roundNumber} ලකුණු — ඔබ: ${myRoundScore} | ${oppName}: ${oppRoundScore}`);
+                showNotification(`වටය ${roundNumber} ලකුණු ගණනය කළා!`);
+            }
+            if ((roundNumber >= totalRounds || earlyGameEndV2) && !gameOverShownV2) {
+                const finishButton = document.getElementById('finish-game-btn');
+                if (finishButton) finishButton.style.display = 'block';
+                updateRoundPointsPanelV2(myRoundScore, oppRoundScore, 'ලකුණු පරීක්ෂා කර අවසන් ප්‍රතිඵල බලන්න');
+                const startButton = document.getElementById('pick-letter-btn');
+                if (startButton) {
+                    startButton.disabled = true;
+                    startButton.textContent = 'තරගය අවසන්';
+                }
+            } else {
+                updateStartButtonUI();
+            }
+        }
+
+        function pressOK() {
+            if (!roundActive || iPressedOK) return;
+            const myAns = getMyAnswers();
+            const missing = CATEGORIES.filter(cat => !myAns[cat]);
+            if (missing.length) {
+                const firstMissing = document.getElementById(`in-${missing[0]}`);
+                alert('හරි (OK) එබීමට පෙර පිළිතුරු කොටු 6ම පුරවන්න.');
+                if (firstMissing) firstMissing.focus();
+                return;
+            }
+            iPressedOK = true;
+            lockInputs();
+            document.getElementById('ok-btn').textContent = 'ඔබේ පිළිතුරු යවා ඇත ✓';
+            sendData({ type: 'PLAYER_OK', answers: myAns, round: roundNumber });
+            if (oppAnswers) {
+                endRound();
+            } else if (timeLeft > 60) {
+                timeLeft = 60;
+                updateTimerDisplay();
+                addSystemMessage('ඔබ පිළිතුරු යැවූ නිසා ඉතිරි කාලය තත්පර 60ක් කළා.');
+            }
+        }
+
+        function endRound() {
+            if (!roundActive) return;
+            roundActive = false;
+            iPressedOK = true;
+            clearInterval(timerInterval);
+            lockInputs();
+            document.getElementById('ok-btn').textContent = 'වටය අවසන් ✓';
+            const myAns = getMyAnswers();
+            sendData({ type: 'FINAL_ANSWERS', answers: myAns, round: roundNumber });
+            if (oppAnswers) calculateScores();
+        }
+
+        window.handleIncomingData = function(data) {
+            if (!data || typeof data !== 'object') return;
+
+            if (data.type === 'FINAL_ANSWERS') {
+                if (data.round && data.round !== roundNumber) return;
+                oppAnswers = data.answers && typeof data.answers === 'object' ? data.answers : {};
+                if (roundActive) {
+                    roundActive = false;
+                    iPressedOK = true;
+                    clearInterval(timerInterval);
+                    lockInputs();
+                    document.getElementById('ok-btn').textContent = 'වටය අවසන් ✓';
+                    // Both players now have a final submission; send ours once as well.
+                    sendData({ type: 'FINAL_ANSWERS', answers: getMyAnswers(), round: roundNumber });
+                }
+                calculateScores();
+                return;
+            }
+
+            if (data.type === 'SCORE_DECISION') {
+                if (data.round && data.round !== roundNumber) return;
+                if (!CATEGORIES.includes(data.cat) || ![0, 5, 10].includes(Number(data.points))) return;
+                myScoreByCategoryV2[data.cat] = Number(data.points);
+                oppRejectedStatus[data.cat] = Number(data.points) === 0;
+                if (roundScoredV2) renderCategoryScoresV2();
+                showNotification(`${oppName} ඔබේ ${data.cat} පිළිතුරට ලකුණු ${data.points}ක් ලබා දුන්නා.`);
+                return;
+            }
+
+            if (data.type === 'JOIN_REQUEST' && isHost) {
+                if (data.password === roomPass && (!oppConnected || data.name === oppName)) {
+                    oppConnected = true;
+                    oppName = String(data.name || 'ප්‍රතිවාදියා').slice(0, 15);
+                    lastHeartbeat = Date.now();
+                    sendData({ type: 'JOIN_ACCEPT', name: myName });
+                    document.getElementById('opp-name-label').textContent = oppName;
+                    setOpponentStatus('online', `${oppName} (ක්‍රියාකාරී)`);
+                    if (!document.getElementById('game-screen').dataset.joinNoticeShown) {
+                        addSystemMessage(`${oppName} කාමරයට සම්බන්ධ විය!`);
+                        document.getElementById('game-screen').dataset.joinNoticeShown = '1';
+                    }
+                    showNotification(`${oppName} සම්බන්ධ වුණා!`);
+                    updateStartButtonUI();
+                } else {
+                    sendData({ type: 'JOIN_REJECT' });
+                }
+                return;
+            }
+
+            if (data.type === 'CONFIRM_CHANGE_LETTER') {
+                waitingForChangeConfirm = false;
+                currentLetter = String(data.letter || '');
+                if (currentLetter && !usedLetters.includes(currentLetter)) usedLetters.push(currentLetter);
+                pendingChangeLetter = '';
+                document.getElementById('current-letter').textContent = currentLetter;
+                timeLeft = 240;
+                updateTimerDisplay();
+                addSystemMessage(`අකුර ${currentLetter} ලෙස වෙනස් කළා. ටයිමරය නැවත ආරම්භ වුණා.`);
+                showNotification(`නව අකුර: ${currentLetter}`);
+                return;
+            }
+
+            if (data.type === 'DECLINE_CHANGE_LETTER') {
+                waitingForChangeConfirm = false;
+                pendingChangeLetter = '';
+                alert(`${oppName} අකුර වෙනස් කිරීමට එකඟ වුණේ නැහැ.`);
+                return;
+            }
+
+            handleIncomingDataOriginalV2(data);
+        }
+
+        function requestChangeLetter() {
+            if (!roundActive || waitingForChangeConfirm) return;
+            const availableLetters = ALL_LETTERS.filter(letter => !usedLetters.includes(letter));
+            if (!availableLetters.length) {
+                alert('මාරු කිරීමට වෙනත් අකුරු නැහැ.');
+                return;
+            }
+            pendingChangeLetter = availableLetters[Math.floor(Math.random() * availableLetters.length)];
+            waitingForChangeConfirm = true;
+            addSystemMessage(`අකුර ${pendingChangeLetter} ලෙස වෙනස් කිරීමට අනුමැතිය ඉල්ලුවා...`);
+            sendData({ type: 'REQUEST_CHANGE_LETTER', letter: pendingChangeLetter });
+            showNotification('අකුර වෙනස් කිරීමට ඉල්ලීම යැව්වා.');
+        }
+
+        function confirmChangeLetter() {
+            document.getElementById('confirm-change-modal').style.display = 'none';
+            if (!pendingChangeLetter) return;
+            currentLetter = pendingChangeLetter;
+            if (!usedLetters.includes(currentLetter)) usedLetters.push(currentLetter);
+            document.getElementById('current-letter').textContent = currentLetter;
+            timeLeft = 240;
+            updateTimerDisplay();
+            sendData({ type: 'CONFIRM_CHANGE_LETTER', letter: currentLetter });
+            addSystemMessage(`අකුර ${currentLetter} ලෙස වෙනස් කළා. ටයිමරය නැවත ආරම්භ වුණා.`);
+            showNotification(`නව අකුර: ${currentLetter}`);
+            pendingChangeLetter = '';
+        }
+
+        function declineChangeLetter() {
+            document.getElementById('confirm-change-modal').style.display = 'none';
+            pendingChangeLetter = '';
+            sendData({ type: 'DECLINE_CHANGE_LETTER' });
+            addSystemMessage('ඔබ අකුර වෙනස් කිරීම ප්‍රතික්ෂේප කළා.');
+        }
+
+        function setupLetterLongPressHandler() {
+            const letterBox = document.getElementById('current-letter');
+            if (!letterBox || letterBox.dataset.longPressReady === '1') return;
+            letterBox.dataset.longPressReady = '1';
+            let pressTimer = null;
+            const start = () => {
+                if (!roundActive || waitingForChangeConfirm) return;
+                clearTimeout(pressTimer);
+                pressTimer = setTimeout(requestChangeLetter, 5000);
+            };
+            const cancel = () => clearTimeout(pressTimer);
+            letterBox.addEventListener('pointerdown', start);
+            ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(eventName => letterBox.addEventListener(eventName, cancel));
+            letterBox.addEventListener('contextmenu', event => event.preventDefault());
+        }
+
+        function setupLongPressHandlers() {
+            document.querySelectorAll('.opp-ans-cell').forEach(cell => {
+                if (cell.dataset.scorePressReady === '1') return;
+                cell.dataset.scorePressReady = '1';
+                let pressTimer = null;
+                const start = event => {
+                    if (roundActive || !roundScoredV2) return;
+                    if (event.pointerType === 'mouse' && event.button !== 0) return;
+                    clearTimeout(pressTimer);
+                    pressTimer = setTimeout(() => showRejectPrompt(cell.dataset.cat), 1200);
+                };
+                const cancel = () => clearTimeout(pressTimer);
+                cell.addEventListener('pointerdown', start);
+                ['pointerup', 'pointerleave', 'pointercancel'].forEach(name => cell.addEventListener(name, cancel));
+                cell.addEventListener('contextmenu', event => event.preventDefault());
+            });
+        }
+
+        function showRejectPrompt(cat) {
+            if (!roundScoredV2 || !CATEGORIES.includes(cat)) return;
+            currentScoreCategoryV2 = cat;
+            const labels = { girl: 'ගැහැණු', boy: 'පිරිමි', flower: 'මල්', fruit: 'පළතුරු', animal: 'සත්තු', city: 'නගර' };
+            const word = (oppAnswers && oppAnswers[cat]) ? String(oppAnswers[cat]) : '(හිස් පිළිතුර)';
+            document.getElementById('score-modal-title').textContent = `${labels[cat]} — ලකුණු තෝරන්න`;
+            document.getElementById('score-modal-description').textContent = `ප්‍රතිවාදියාගේ පිළිතුර: “${word.slice(0, 60)}”. ලබාදිය යුතු ලකුණු තෝරන්න.`;
+            const modal = document.getElementById('score-adjust-modal');
+            modal.style.display = 'flex';
+            modal.setAttribute('aria-hidden', 'false');
+            if (!scoreModalEventsReadyV2) {
+                modal.querySelectorAll('[data-points]').forEach(button => {
+                    button.addEventListener('click', () => chooseScoreOverrideV2(Number(button.dataset.points)));
+                });
+                scoreModalEventsReadyV2 = true;
+            }
+        }
+
+        function closeScoreAdjust() {
+            const modal = document.getElementById('score-adjust-modal');
+            if (modal) {
+                modal.style.display = 'none';
+                modal.setAttribute('aria-hidden', 'true');
+            }
+            currentScoreCategoryV2 = '';
+        }
+
+        function chooseScoreOverrideV2(points) {
+            const cat = currentScoreCategoryV2;
+            if (!CATEGORIES.includes(cat) || ![0, 5, 10].includes(points)) return closeScoreAdjust();
+            oppScoreByCategoryV2[cat] = points;
+            myRejectedStatus[cat] = points === 0;
+            sendData({ type: 'SCORE_DECISION', cat, points, round: roundNumber });
+            closeScoreAdjust();
+            renderCategoryScoresV2();
+            const names = { girl: 'ගැහැණු', boy: 'පිරිමි', flower: 'මල්', fruit: 'පළතුරු', animal: 'සත්තු', city: 'නගර' };
+            addSystemMessage(`${names[cat]} පිළිතුරට ලකුණු ${points}ක් ලබා දුන්නා.`);
+            showNotification(`ලකුණු ${points} ලෙස යාවත්කාලීන කළා.`);
+        }
+
+        window.showGameOverScreen = function() {
+            if (gameOverShownV2 && document.getElementById('gameover-screen').style.display === 'flex') return;
+            gameOverShownV2 = true;
+            showGameOverScreenOriginalV2();
+            const myScore = document.getElementById('final-my-score');
+            const oppScore = document.getElementById('final-opp-score');
+            if (myScore) myScore.textContent = String(myTotalScore);
+            if (oppScore) oppScore.textContent = String(oppTotalScore);
+        }
+
+        function forceEndGameEarly() {
+            if (!roundActive || earlyGameEndV2) return;
+            earlyGameEndV2 = true;
+            addSystemMessage('දෙදෙනාගේ එකඟතාවයෙන් ක්‍රීඩාව අවසන් කිරීමට සූදානම් විය. මෙම වටයේ පිළිතුරු අවසන් කර ලකුණු එකතු කරමින් පවතී.');
+            endRound();
+            if (oppAnswers) calculateScores();
+        }
+
+        // Do not execute the room-entry callback again after MQTT reconnects.
+        function connectMQTT(callback) {
+            if (client && client.connected) {
+                callback();
+                return;
+            }
+            if (!window.mqtt || typeof mqtt.connect !== 'function') {
+                alert('MQTT පුස්තකාලය ලබාගත නොහැක. අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.');
+                return;
+            }
+            showLoading('සර්වර් එක සමඟ සම්බන්ධ වෙමින් පවතී...');
+            const clientId = 'game_' + Math.random().toString(16).slice(2, 10);
+            let firstConnectionHandled = false;
+            try {
+                client = mqtt.connect(MQTT_BROKER, {
+                    clientId,
+                    clean: true,
+                    reconnectPeriod: 1500,
+                    connectTimeout: 10000,
+                    keepalive: 30,
+                    protocolVersion: 4
+                });
+                client.on('connect', () => {
+                    hideLoading();
+                    if (!firstConnectionHandled) {
+                        firstConnectionHandled = true;
+                        callback();
+                    } else {
+                        // MQTT.js restores subscriptions on reconnect; refresh the peer heartbeat only.
+                        lastHeartbeat = Date.now();
+                        if (roomName) showNotification('සම්බන්ධතාවය නැවත සකස් වුණා.');
+                    }
+                });
+                client.on('reconnect', () => {
+                    showLoading('සම්බන්ධතාවය නැවත ලබාගනිමින්...');
+                });
+                client.on('offline', () => {
+                    setOpponentStatus('offline', 'සර්වර් සම්බන්ධතාවය බිඳ වැටී ඇත');
+                });
+                client.on('close', () => {
+                    hideLoading();
+                });
+                client.on('error', err => {
+                    hideLoading();
+                    console.error('MQTT error:', err);
+                    showNotification('සම්බන්ධතාවයේ දෝෂයක්. නැවත උත්සාහ කරමින් පවතී.');
+                });
+                client.on('message', (topic, payload) => {
+                    try {
+                        const data = JSON.parse(payload.toString());
+                        if (data.sender === myName && data.type !== 'PING') return;
+                        lastHeartbeat = Date.now();
+                        handleIncomingData(data);
+                    } catch (error) {
+                        console.warn('Invalid game message ignored.');
+                    }
+                });
+            } catch (error) {
+                hideLoading();
+                console.error(error);
+                alert('සම්බන්ධ වීමට නොහැකි විය. නැවත උත්සාහ කරන්න.');
+            }
+        }
+
+        // Normalize room IDs to avoid accidental topic collisions caused by whitespace/special chars.
+        function normalizeRoomNameV2(value) {
+            return String(value || '').trim().replace(/\s+/g, '-').replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, 32);
+        }
+        const createRoomOriginalV2 = createRoom;
+        const joinRoomOriginalV2 = joinRoom;
+        window.createRoom = function() {
+            const input = document.getElementById('room-name-input');
+            if (input) input.value = normalizeRoomNameV2(input.value);
+            if (input && input.value.length < 3) return alert('කාමරයේ නම අවම වශයෙන් අකුරු 3ක් විය යුතුයි.');
+            createRoomOriginalV2();
+        }
+        window.joinRoom = function() {
+            const input = document.getElementById('room-name-input');
+            if (input) input.value = normalizeRoomNameV2(input.value);
+            if (input && input.value.length < 3) return alert('කාමරයේ නම අවම වශයෙන් අකුරු 3ක් විය යුතුයි.');
+            joinRoomOriginalV2();
+        }
+
+        // Refresh labels and helper text after DOM initialization.
+        document.getElementById('round-my-name').textContent = 'ඔබ';
+        document.getElementById('round-opp-name').textContent = 'ප්‍රතිවාදියා';
+        updateRoundPointsPanelV2(null, null, 'පිළිතුරු සම්පූර්ණ වූ පසු පෙන්වයි');
+
+
+        /* ================================================================
+           SECURE MULTIPLAYER LAYER (v2)
+           - The room password is never published to MQTT.
+           - Room topics are derived with PBKDF2 + HMAC.
+           - Players authenticate with a nonce-based HMAC challenge.
+           - Game messages use AES-GCM encryption and integrity checks.
+           - This is still a public broker: it cannot prevent broker-level
+             flooding/DoS or replace server-side authorization.
+        ================================================================= */
+        (() => {
+            'use strict';
+
+            const SECURE_PROTOCOL_VERSION = 2;
+            const PBKDF2_ITERATIONS = 310000;
+            const MAX_CHAT_LENGTH = 300;
+            const MAX_WORD_LENGTH = 60;
+            const SECURE_TOPIC_PREFIX = 'gpmp/v2/';
+            const ALLOWED_GAME_TYPES = new Set([
+                'PING', 'TYPING', 'CHAT', 'REQUEST_START_ROUND',
+                'CONFIRM_START_ROUND', 'DECLINE_START_ROUND',
+                'REQUEST_CHANGE_LETTER', 'CONFIRM_CHANGE_LETTER',
+                'DECLINE_CHANGE_LETTER', 'PLAYER_OK', 'FINAL_ANSWERS',
+                'REJECT_NOTIFY', 'END_EARLY_REQUEST', 'SCORE_DECISION'
+            ]);
+
+            const encoder = new TextEncoder();
+            let secureRoomTopic = '';
+            let localPeerId = '';
+            let securePeerId = '';
+            let securePeerName = '';
+            let roomEncryptionSeed = null;
+            let authenticationKey = null;
+            let topicKey = null;
+            let sessionEncryptionKey = null;
+            let pendingGuestNonce = '';
+            let pendingGuestChallenge = null;
+            let guestHandshakeTimer = null;
+            let outboundQueue = Promise.resolve();
+            let sendSequence = 0;
+            let lastReceivedSequence = -1;
+            let hostHandshakeBusy = false;
+            let joinAccepted = false;
+            let heartbeatWatchdog = null;
+            let handshakeAttempts = new Map();
+            let pendingChallenges = new Map();
+            let lastInboundTimes = [];
+
+            function randomBytes(length) {
+                const bytes = new Uint8Array(length);
+                crypto.getRandomValues(bytes);
+                return bytes;
+            }
+
+            function toBase64Url(bytes) {
+                let binary = '';
+                for (const byte of bytes) binary += String.fromCharCode(byte);
+                return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+            }
+
+            function fromBase64Url(value) {
+                if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) {
+                    throw new Error('Invalid encoded value');
+                }
+                const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
+                const binary = atob(padded);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                return bytes;
+            }
+
+            function safeName(value) {
+                return String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 15);
+            }
+
+            function normalizeRoomNameSecure(value) {
+                return String(value || '')
+                    .normalize('NFKC')
+                    .trim()
+                    .replace(/\s+/g, '-')
+                    .replace(/[^\p{L}\p{N}_-]/gu, '')
+                    .slice(0, 32);
+            }
+
+            function isPeerId(value) {
+                return typeof value === 'string' && /^[A-Za-z0-9_-]{20,24}$/.test(value);
+            }
+
+            function joinContext(room, guestId, hostId, guestNonce, hostNonce, challenge, guestName) {
+                return JSON.stringify([
+                    'gpmp-join-v2', room, guestId, hostId,
+                    guestNonce, hostNonce, challenge, guestName
+                ]);
+            }
+
+            function acceptContext(room, guestId, hostId, guestNonce, hostNonce, challenge, hostName, guestName) {
+                return JSON.stringify([
+                    'gpmp-accept-v2', room, guestId, hostId,
+                    guestNonce, hostNonce, challenge, hostName, guestName
+                ]);
+            }
+
+            async function deriveRoomKeys(password, room) {
+                if (!window.isSecureContext || !window.crypto || !crypto.subtle) {
+                    throw new Error('SECURE_CONTEXT_REQUIRED');
+                }
+                const passwordKey = await crypto.subtle.importKey(
+                    'raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']
+                );
+                const salt = encoder.encode(`gpmp-secure-v2|${room.toLowerCase()}`);
+                const bits = await crypto.subtle.deriveBits({
+                    name: 'PBKDF2',
+                    salt,
+                    iterations: PBKDF2_ITERATIONS,
+                    hash: 'SHA-256'
+                }, passwordKey, 768);
+                const material = new Uint8Array(bits);
+                roomEncryptionSeed = material.slice(0, 32);
+                authenticationKey = await crypto.subtle.importKey(
+                    'raw', material.slice(32, 64),
+                    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']
+                );
+                topicKey = await crypto.subtle.importKey(
+                    'raw', material.slice(64, 96),
+                    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+                );
+                const topicDigest = await crypto.subtle.sign(
+                    'HMAC', topicKey, encoder.encode(`topic-v2|${room}`)
+                );
+                secureRoomTopic = SECURE_TOPIC_PREFIX + toBase64Url(new Uint8Array(topicDigest));
+                material.fill(0);
+            }
+
+            async function deriveSessionKey(hostNonce, guestNonce, challenge) {
+                const seedKey = await crypto.subtle.importKey('raw', roomEncryptionSeed, 'HKDF', false, ['deriveKey']);
+                const salt = encoder.encode(`${hostNonce}|${guestNonce}|${challenge}`);
+                sessionEncryptionKey = await crypto.subtle.deriveKey({
+                    name: 'HKDF',
+                    hash: 'SHA-256',
+                    salt,
+                    info: encoder.encode(`gpmp-session-v2|${roomName}`)
+                }, seedKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+                sendSequence = 0;
+                lastReceivedSequence = -1;
+                outboundQueue = Promise.resolve();
+            }
+
+            async function signText(text) {
+                const signature = await crypto.subtle.sign('HMAC', authenticationKey, encoder.encode(text));
+                return toBase64Url(new Uint8Array(signature));
+            }
+
+            async function verifyText(text, signature) {
+                try {
+                    return await crypto.subtle.verify('HMAC', authenticationKey, fromBase64Url(signature), encoder.encode(text));
+                } catch (_) {
+                    return false;
+                }
+            }
+
+            function publishRaw(packet) {
+                return new Promise((resolve, reject) => {
+                    if (!client || !client.connected || !secureRoomTopic) {
+                        reject(new Error('MQTT_NOT_CONNECTED'));
+                        return;
+                    }
+                    client.publish(secureRoomTopic, JSON.stringify(packet), { qos: 0, retain: false }, error => {
+                        if (error) reject(error);
+                        else resolve();
+                    });
+                });
+            }
+
+            function subscribeSecureTopic(callback) {
+                client.subscribe(secureRoomTopic, { qos: 0 }, error => {
+                    if (error) {
+                        hideLoading();
+                        alert('කාමරයට සම්බන්ධ වීමට නොහැකි විය. නැවත උත්සාහ කරන්න.');
+                        return;
+                    }
+                    callback();
+                });
+            }
+
+            function clearGuestHandshakeTimer() {
+                if (guestHandshakeTimer) clearTimeout(guestHandshakeTimer);
+                guestHandshakeTimer = null;
+            }
+
+            function setConnectedOpponent(name) {
+                securePeerName = safeName(name) || 'ප්‍රතිවාදියා';
+                oppName = securePeerName;
+                oppConnected = true;
+                lastHeartbeat = Date.now();
+                const nameEl = document.getElementById('opp-name-label');
+                if (nameEl) nameEl.textContent = oppName;
+                setOpponentStatus('online', `${oppName} (සක්‍රීය) `);
+                updateStartButtonUI();
+            }
+
+            function limitInboundTraffic() {
+                const now = Date.now();
+                lastInboundTimes = lastInboundTimes.filter(time => now - time < 10000);
+                if (lastInboundTimes.length >= 60) return false;
+                lastInboundTimes.push(now);
+                return true;
+            }
+
+            function validateGameMessage(data) {
+                if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+                if (!ALLOWED_GAME_TYPES.has(data.type)) return null;
+
+                const clean = { ...data };
+                if (clean.type === 'CHAT') {
+                    clean.text = String(clean.text || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, MAX_CHAT_LENGTH);
+                    if (!clean.text) return null;
+                }
+                if (clean.type === 'PLAYER_OK' || clean.type === 'FINAL_ANSWERS') {
+                    if (!clean.answers || typeof clean.answers !== 'object' || Array.isArray(clean.answers)) return null;
+                    const answers = {};
+                    for (const category of CATEGORIES) {
+                        const value = clean.answers[category];
+                        answers[category] = String(value == null ? '' : value).slice(0, MAX_WORD_LENGTH);
+                    }
+                    clean.answers = answers;
+                    if (clean.round !== undefined && (!Number.isInteger(clean.round) || clean.round < 1 || clean.round > 10)) return null;
+                }
+                if (clean.type === 'SCORE_DECISION') {
+                    if (!CATEGORIES.includes(clean.cat) || ![0, 5, 10].includes(Number(clean.points))) return null;
+                    clean.points = Number(clean.points);
+                    if (!Number.isInteger(clean.round)) return null;
+                }
+                if (clean.type === 'REJECT_NOTIFY' && !CATEGORIES.includes(clean.cat)) return null;
+                if (clean.type === 'REQUEST_CHANGE_LETTER' || clean.type === 'CONFIRM_CHANGE_LETTER') {
+                    if (!ALL_LETTERS.includes(clean.letter)) return null;
+                }
+                if (clean.type === 'REQUEST_START_ROUND' || clean.type === 'CONFIRM_START_ROUND') {
+                    if (!ALL_LETTERS.includes(clean.letter)) return null;
+                    if (![3, 5, 10].includes(Number(clean.totalRounds))) return null;
+                    if (!Number.isInteger(clean.round) || clean.round < 1 || clean.round > 10) return null;
+                    if (!Array.isArray(clean.usedLetters) || clean.usedLetters.length > 10 || !clean.usedLetters.every(letter => ALL_LETTERS.includes(letter))) return null;
+                    clean.totalRounds = Number(clean.totalRounds);
+                }
+                return clean;
+            }
+
+            async function encryptAndPublish(payload) {
+                if (!client || !client.connected || !sessionEncryptionKey || !securePeerId) return;
+                const cleanPayload = { ...payload, sender: myName };
+                const serialized = JSON.stringify(cleanPayload);
+                if (encoder.encode(serialized).length > 12000) return;
+                const sequence = sendSequence++;
+                const iv = randomBytes(12);
+                const additionalData = encoder.encode(`${secureRoomTopic}|${localPeerId}|${securePeerId}|${sequence}|v2`);
+                const encrypted = await crypto.subtle.encrypt({
+                    name: 'AES-GCM', iv, additionalData, tagLength: 128
+                }, sessionEncryptionKey, encoder.encode(serialized));
+                await publishRaw({
+                    v: SECURE_PROTOCOL_VERSION,
+                    type: 'DATA',
+                    from: localPeerId,
+                    to: securePeerId,
+                    seq: sequence,
+                    iv: toBase64Url(iv),
+                    body: toBase64Url(new Uint8Array(encrypted))
+                });
+            }
+
+            async function receiveEncryptedData(packet) {
+                if (!sessionEncryptionKey || !securePeerId || packet.from !== securePeerId || packet.to !== localPeerId) return;
+                if (!Number.isSafeInteger(packet.seq) || packet.seq < 0 || packet.seq <= lastReceivedSequence) return;
+                let plaintext;
+                try {
+                    const iv = fromBase64Url(packet.iv);
+                    if (iv.length !== 12) return;
+                    const additionalData = encoder.encode(`${secureRoomTopic}|${packet.from}|${packet.to}|${packet.seq}|v2`);
+                    plaintext = await crypto.subtle.decrypt({
+                        name: 'AES-GCM', iv, additionalData, tagLength: 128
+                    }, sessionEncryptionKey, fromBase64Url(packet.body));
+                } catch (_) {
+                    return; // Invalid, modified, or unauthenticated message.
+                }
+                lastReceivedSequence = packet.seq;
+                let parsed;
+                try {
+                    const rawText = new TextDecoder().decode(plaintext);
+                    if (rawText.length > 12000) return;
+                    parsed = JSON.parse(rawText);
+                } catch (_) {
+                    return;
+                }
+                const clean = validateGameMessage(parsed);
+                if (!clean) return;
+                lastHeartbeat = Date.now();
+                clean.sender = securePeerName;
+                try {
+                    handleIncomingData(clean);
+                } catch (error) {
+                    console.error('Rejected game action:', error);
+                }
+            }
+
+            async function handleHostHello(packet) {
+                if (!isHost || !isPeerId(packet.from) || packet.from === localPeerId || typeof packet.name !== 'string') return;
+                const guestName = safeName(packet.name);
+                if (!guestName) return;
+                const now = Date.now();
+                const attempts = (handshakeAttempts.get(packet.from) || []).filter(time => now - time < 10000);
+                if (attempts.length >= 4) return;
+                attempts.push(now);
+                handshakeAttempts.set(packet.from, attempts);
+
+                if (oppConnected || securePeerId) {
+                    await publishRaw({ v: 2, type: 'HOST_BUSY', from: localPeerId, to: packet.from });
+                    return;
+                }
+                if (typeof packet.nonce !== 'string') return;
+                try {
+                    const guestNonceBytes = fromBase64Url(packet.nonce);
+                    if (guestNonceBytes.length !== 16) return;
+                } catch (_) { return; }
+
+                const existing = pendingChallenges.get(packet.from);
+                if (existing && existing.expires > now) {
+                    await publishRaw({
+                        v: 2, type: 'CHALLENGE', from: localPeerId, to: packet.from,
+                        challenge: existing.challenge,
+                        hostNonce: existing.hostNonce,
+                        guestNonce: existing.guestNonce
+                    });
+                    return;
+                }
+                for (const [id, value] of pendingChallenges) {
+                    if (value.expires <= now) pendingChallenges.delete(id);
+                }
+                if (pendingChallenges.size >= 8) return;
+
+                const record = {
+                    name: guestName,
+                    guestNonce: packet.nonce,
+                    hostNonce: toBase64Url(randomBytes(16)),
+                    challenge: toBase64Url(randomBytes(24)),
+                    expires: now + 20000
+                };
+                pendingChallenges.set(packet.from, record);
+                await publishRaw({
+                    v: 2, type: 'CHALLENGE', from: localPeerId, to: packet.from,
+                    challenge: record.challenge,
+                    hostNonce: record.hostNonce,
+                    guestNonce: record.guestNonce
+                });
+            }
+
+            async function handleHostProof(packet) {
+                if (!isHost || hostHandshakeBusy || !isPeerId(packet.from) || packet.to !== localPeerId) return;
+                const record = pendingChallenges.get(packet.from);
+                if (!record || record.expires < Date.now()) return;
+                if (packet.challenge !== record.challenge || packet.hostNonce !== record.hostNonce || packet.guestNonce !== record.guestNonce) return;
+                hostHandshakeBusy = true;
+                try {
+                    const proofText = joinContext(roomName, packet.from, localPeerId, record.guestNonce, record.hostNonce, record.challenge, record.name);
+                    const valid = await verifyText(proofText, packet.proof);
+                    if (!valid || (oppConnected && securePeerId !== packet.from)) {
+                        pendingChallenges.delete(packet.from);
+                        return;
+                    }
+
+                    const hostName = safeName(myName);
+                    const responseProof = await signText(acceptContext(
+                        roomName, packet.from, localPeerId, record.guestNonce,
+                        record.hostNonce, record.challenge, hostName, record.name
+                    ));
+                    await deriveSessionKey(record.hostNonce, record.guestNonce, record.challenge);
+                    await publishRaw({
+                        v: 2, type: 'JOIN_ACCEPT_SECURE',
+                        from: localPeerId, to: packet.from,
+                        challenge: record.challenge,
+                        hostNonce: record.hostNonce,
+                        guestNonce: record.guestNonce,
+                        name: hostName,
+                        guestName: record.name,
+                        proof: responseProof
+                    });
+                    securePeerId = packet.from;
+                    setConnectedOpponent(record.name);
+                    pendingChallenges.clear();
+                    if (!document.getElementById('game-screen').dataset.joinNoticeShown) {
+                        addSystemMessage(`${oppName} ආරක්ෂිතව කාමරයට සම්බන්ධ විය.`);
+                        document.getElementById('game-screen').dataset.joinNoticeShown = '1';
+                    }
+                    showNotification(`${oppName} සම්බන්ධ වුණා!`);
+                } catch (error) {
+                    console.warn('Secure room join failed:', error);
+                    pendingChallenges.delete(packet.from);
+                } finally {
+                    hostHandshakeBusy = false;
+                }
+            }
+
+            async function handleGuestChallenge(packet) {
+                if (isHost || joinAccepted || packet.to !== localPeerId || !pendingGuestNonce || !isPeerId(packet.from)) return;
+                if (packet.guestNonce !== pendingGuestNonce) return;
+                try {
+                    if (fromBase64Url(packet.hostNonce).length !== 16 || fromBase64Url(packet.challenge).length !== 24) return;
+                } catch (_) { return; }
+                pendingGuestChallenge = {
+                    hostId: packet.from,
+                    challenge: packet.challenge,
+                    hostNonce: packet.hostNonce,
+                    guestNonce: packet.guestNonce
+                };
+                const proof = await signText(joinContext(
+                    roomName, localPeerId, packet.from, pendingGuestNonce,
+                    packet.hostNonce, packet.challenge, safeName(myName)
+                ));
+                await publishRaw({
+                    v: 2, type: 'PROOF', from: localPeerId, to: packet.from,
+                    challenge: packet.challenge,
+                    hostNonce: packet.hostNonce,
+                    guestNonce: packet.guestNonce,
+                    proof
+                });
+            }
+
+            async function handleGuestAccept(packet) {
+                if (isHost || joinAccepted || packet.to !== localPeerId || !pendingGuestChallenge) return;
+                const pending = pendingGuestChallenge;
+                if (packet.from !== pending.hostId || packet.challenge !== pending.challenge ||
+                    packet.hostNonce !== pending.hostNonce || packet.guestNonce !== pending.guestNonce) return;
+                const hostName = safeName(packet.name);
+                const guestName = safeName(packet.guestName);
+                if (!hostName || guestName !== safeName(myName)) return;
+                const valid = await verifyText(acceptContext(
+                    roomName, localPeerId, packet.from, pending.guestNonce,
+                    pending.hostNonce, pending.challenge, hostName, guestName
+                ), packet.proof);
+                if (!valid) return;
+
+                await deriveSessionKey(pending.hostNonce, pending.guestNonce, pending.challenge);
+                securePeerId = packet.from;
+                joinAccepted = true;
+                clearGuestHandshakeTimer();
+                setConnectedOpponent(hostName);
+                hideLoading();
+                enterGameScreen();
+                document.getElementById('opp-name-label').textContent = oppName;
+                setOpponentStatus('online', `${oppName} (සක්‍රීය)`);
+                addSystemMessage('කාමරයට සාර්ථකව සහ ආරක්ෂිතව සම්බන්ධ විය.');
+                showNotification('කාමරයට සම්බන්ධ විය!');
+                startHeartbeat();
+                updateStartButtonUI();
+            }
+
+            async function handleSecurePacket(packet) {
+                if (!packet || packet.v !== SECURE_PROTOCOL_VERSION || typeof packet.type !== 'string') return;
+                if (packet.from === localPeerId) return;
+                try {
+                    switch (packet.type) {
+                        case 'HELLO':
+                            await handleHostHello(packet);
+                            return;
+                        case 'CHALLENGE':
+                            await handleGuestChallenge(packet);
+                            return;
+                        case 'PROOF':
+                            await handleHostProof(packet);
+                            return;
+                        case 'JOIN_ACCEPT_SECURE':
+                            await handleGuestAccept(packet);
+                            return;
+                        case 'HOST_BUSY':
+                            if (!isHost && packet.to === localPeerId) {
+                                clearGuestHandshakeTimer();
+                                hideLoading();
+                                alert('මෙම කාමරයේ ක්‍රීඩකයන් දෙදෙනා දැනටමත් සම්බන්ධ වී ඇත.');
+                            }
+                            return;
+                        case 'DATA':
+                            if (!limitInboundTraffic()) return;
+                            await receiveEncryptedData(packet);
+                            return;
+                        default:
+                            return;
+                    }
+                } catch (error) {
+                    console.warn('Secure packet ignored:', error);
+                }
+            }
+
+            window.connectMQTT = function(callback) {
+                if (client && client.connected) {
+                    callback();
+                    return;
+                }
+                if (!window.mqtt || typeof mqtt.connect !== 'function') {
+                    hideLoading();
+                    alert('MQTT පුස්තකාලය පූරණය වී නැහැ. අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න.');
+                    return;
+                }
+                if (!secureRoomTopic) {
+                    hideLoading();
+                    alert('කාමරයේ ආරක්ෂිත තොරතුරු සකස් වී නැහැ. නැවත උත්සාහ කරන්න.');
+                    return;
+                }
+                showLoading('ආරක්ෂිත සම්බන්ධතාවය සකස් කරමින්...');
+                const clientId = `gpmp_${toBase64Url(randomBytes(15))}`.slice(0, 32);
+                let initialConnectHandled = false;
+                try {
+                    client = mqtt.connect(MQTT_BROKER, {
+                        clientId,
+                        clean: true,
+                        reconnectPeriod: 2000,
+                        connectTimeout: 15000,
+                        keepalive: 30,
+                        protocolVersion: 4,
+                        resubscribe: true
+                    });
+                    client.on('connect', () => {
+                        hideLoading();
+                        if (!initialConnectHandled) {
+                            initialConnectHandled = true;
+                            callback();
+                        } else {
+                            showNotification('සර්වර් සම්බන්ධතාවය නැවත ලබාගත්තා.');
+                        }
+                    });
+                    client.on('reconnect', () => showLoading('සම්බන්ධතාවය නැවත ලබාගනිමින්...'));
+                    client.on('offline', () => setOpponentStatus('offline', 'සර්වර් සම්බන්ධතාවය තාවකාලිකව බිඳ වැටී ඇත'));
+                    client.on('close', hideLoading);
+                    client.on('error', error => {
+                        console.error('MQTT connection error:', error);
+                        hideLoading();
+                        showNotification('සම්බන්ධතාවයේ දෝෂයක්. නැවත උත්සාහ කරමින් පවතී.');
+                    });
+                    client.on('message', (topic, payload) => {
+                        if (topic !== secureRoomTopic || !payload || payload.length > 20000) return;
+                        try {
+                            const packet = JSON.parse(payload.toString());
+                            void handleSecurePacket(packet);
+                        } catch (_) {
+                            // Ignore malformed packets from the public broker.
+                        }
+                    });
+                } catch (error) {
+                    console.error(error);
+                    hideLoading();
+                    alert('සර්වර් එකට සම්බන්ධ වීමට නොහැකි විය. නැවත උත්සාහ කරන්න.');
+                }
+            };
+
+            window.sendData = function(payload) {
+                if (!payload || typeof payload !== 'object' || !sessionEncryptionKey || !securePeerId) return;
+                outboundQueue = outboundQueue
+                    .then(() => encryptAndPublish(payload))
+                    .catch(error => console.warn('Secure send failed:', error));
+            };
+
+            window.startHeartbeat = function() {
+                if (heartbeatInterval) clearInterval(heartbeatInterval);
+                if (heartbeatWatchdog) clearInterval(heartbeatWatchdog);
+                heartbeatInterval = setInterval(() => {
+                    if (securePeerId && sessionEncryptionKey) sendData({ type: 'PING' });
+                }, 2500);
+                heartbeatWatchdog = setInterval(() => {
+                    if (!oppConnected || !securePeerId) return;
+                    if (Date.now() - lastHeartbeat > 18000) {
+                        oppConnected = false;
+                        securePeerId = '';
+                        securePeerName = '';
+                        sessionEncryptionKey = null;
+                        pendingChallenges.clear();
+                        setOpponentStatus('offline', 'ප්‍රතිවාදියාගේ සම්බන්ධතාවය නැති වී ඇත. නැවත සම්බන්ධ වීමට කාමරයට පිවිසෙන්න.');
+                        updateStartButtonUI();
+                        addSystemMessage('ප්‍රතිවාදියාගේ සම්බන්ධතාවය අහිමි විය. නැවත කාමරයට සම්බන්ධ වීමට දෙදෙනාම නැවත පිවිසෙන්න.');
+                    }
+                }, 4000);
+            };
+
+            window.createRoom = async function() {
+                const name = safeName(document.getElementById('player-name').value);
+                const room = normalizeRoomNameSecure(document.getElementById('room-name-input').value);
+                const password = document.getElementById('room-pass-input').value;
+                if (!name) return alert('කරුණාකර ඔබේ නම ඇතුළත් කරන්න.');
+                if (room.length < 3) return alert('කාමරයේ නම අවම වශයෙන් අකුරු 3ක් විය යුතුයි.');
+                if (password.length < 5) return alert('මුරපදය අවම වශයෙන් අකුරු 5ක් විය යුතුයි.');
+                if (password.length > 128) return alert('මුරපදය අකුරු 128කට වඩා දිගු විය නොහැක.');
+
+                myName = name;
+                roomName = room;
+                isHost = true;
+                roomPass = '';
+                localPeerId = toBase64Url(randomBytes(16));
+                securePeerId = '';
+                securePeerName = '';
+                sessionEncryptionKey = null;
+                oppConnected = false;
+                joinAccepted = false;
+                pendingChallenges.clear();
+                handshakeAttempts.clear();
+                document.getElementById('room-name-input').value = room;
+                showLoading('කාමරය සඳහා ආරක්ෂිත යතුරු සකස් කරමින්...');
+                try {
+                    await deriveRoomKeys(password, room);
+                    document.getElementById('room-pass-input').value = '';
+                    connectMQTT(() => subscribeSecureTopic(() => {
+                        enterGameScreen();
+                        updateStartButtonUI();
+                        addSystemMessage(`කාමරය "${roomName}" සකස් කළා. මිතුරාට එකම කාමර නම සහ Game මුරපදය ලබා දෙන්න.`);
+                        startHeartbeat();
+                    }));
+                } catch (error) {
+                    hideLoading();
+                    if (error.message === 'SECURE_CONTEXT_REQUIRED') {
+                        alert('මෙම ආරක්ෂිත ක්‍රමයට HTTPS හෝ localhost හරහා පිටුව විවෘත කළ යුතුයි.');
+                    } else {
+                        console.error(error);
+                        alert('ආරක්ෂිත යතුරු සකස් කිරීම අසාර්ථක විය. නැවත උත්සාහ කරන්න.');
+                    }
+                }
+            };
+
+            window.joinRoom = async function() {
+                const name = safeName(document.getElementById('player-name').value);
+                const room = normalizeRoomNameSecure(document.getElementById('room-name-input').value);
+                const password = document.getElementById('room-pass-input').value;
+                if (!name) return alert('කරුණාකර ඔබේ නම ඇතුළත් කරන්න.');
+                if (room.length < 3) return alert('කාමරයේ නම අවම වශයෙන් අකුරු 3ක් විය යුතුයි.');
+                if (password.length < 5) return alert('මුරපදය අවම වශයෙන් අකුරු 5ක් විය යුතුයි.');
+                if (password.length > 128) return alert('මුරපදය අකුරු 128කට වඩා දිගු විය නොහැක.');
+
+                myName = name;
+                roomName = room;
+                isHost = false;
+                roomPass = '';
+                localPeerId = toBase64Url(randomBytes(16));
+                securePeerId = '';
+                securePeerName = '';
+                sessionEncryptionKey = null;
+                oppConnected = false;
+                joinAccepted = false;
+                pendingGuestNonce = toBase64Url(randomBytes(16));
+                pendingGuestChallenge = null;
+                document.getElementById('room-name-input').value = room;
+                showLoading('කාමරයේ ආරක්ෂාව තහවුරු කරමින්...');
+                try {
+                    await deriveRoomKeys(password, room);
+                    document.getElementById('room-pass-input').value = '';
+                    connectMQTT(() => subscribeSecureTopic(async () => {
+                        showLoading('කාමරයේ මුරපදය තහවුරු කරමින්...');
+                        await publishRaw({
+                            v: 2, type: 'HELLO', from: localPeerId,
+                            name: myName, nonce: pendingGuestNonce
+                        });
+                        clearGuestHandshakeTimer();
+                        guestHandshakeTimer = setTimeout(() => {
+                            hideLoading();
+                            alert('කාමරය හමු නොවීය හෝ මුරපදය නොගැළපේ. කාමර නම සහ Game මුරපදය නැවත පරීක්ෂා කරන්න.');
+                        }, 20000);
+                    }));
+                } catch (error) {
+                    hideLoading();
+                    if (error.message === 'SECURE_CONTEXT_REQUIRED') {
+                        alert('මෙම ආරක්ෂිත ක්‍රමයට HTTPS හෝ localhost හරහා පිටුව විවෘත කළ යුතුයි.');
+                    } else {
+                        console.error(error);
+                        alert('ආරක්ෂිත සම්බන්ධතාවය සකස් කිරීමට නොහැකි විය. නැවත උත්සාහ කරන්න.');
+                    }
+                }
+            };
+
+            // Keep chat content bounded before it enters the encrypted channel.
+            const originalSendChatSecure = window.sendChat;
+            window.sendChat = function() {
+                const input = document.getElementById('chat-input');
+                if (!input) return;
+                input.value = input.value.slice(0, MAX_CHAT_LENGTH);
+                if (!securePeerId || !sessionEncryptionKey) {
+                    showNotification('ප්‍රතිවාදියා ආරක්ෂිතව සම්බන්ධ වූ පසු පණිවිඩ යැවිය හැක.');
+                    return;
+                }
+                originalSendChatSecure();
+            };
+
+            // Create a downloadable PNG certificate for the local player after the match.
+            window.downloadGameCertificate = async function() {
+                const button = document.getElementById('download-certificate-btn');
+                if (button) { button.disabled = true; button.textContent = 'සහතිකය සකස් කරමින්...'; }
+                try {
+                    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 1600;
+                    canvas.height = 1100;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) throw new Error('Canvas unavailable');
+
+                    const gradient = ctx.createLinearGradient(0, 0, 1600, 1100);
+                    gradient.addColorStop(0, '#f4f1ff');
+                    gradient.addColorStop(1, '#e8fbf5');
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                    // Double ornamental border.
+                    ctx.strokeStyle = '#6557cf';
+                    ctx.lineWidth = 16;
+                    ctx.strokeRect(45, 45, 1510, 1010);
+                    ctx.strokeStyle = '#d7ad4b';
+                    ctx.lineWidth = 4;
+                    ctx.strokeRect(68, 68, 1464, 964);
+
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#b58a2c';
+                    ctx.font = '700 76px "Noto Sans Sinhala", sans-serif';
+                    ctx.fillText('🏆', 800, 205);
+                    ctx.fillStyle = '#30296f';
+                    ctx.font = '700 68px "Noto Sans Sinhala", sans-serif';
+                    ctx.fillText('සහභාගීත්ව සහතිකය', 800, 330);
+                    ctx.fillStyle = '#596078';
+                    ctx.font = '400 34px "Noto Sans Sinhala", sans-serif';
+                    ctx.fillText('ගැහැණු • පිරිමි • මල් • පළතුරු', 800, 405);
+                    ctx.fillText('යන ක්‍රීඩාව සාර්ථකව අවසන් කිරීම වෙනුවෙන්', 800, 490);
+
+                    const safeName = String(myName || 'ක්‍රීඩකයා').slice(0, 30);
+                    ctx.fillStyle = '#5145c8';
+                    ctx.font = '700 64px "Noto Sans Sinhala", sans-serif';
+                    ctx.fillText(safeName, 800, 610);
+                    ctx.strokeStyle = '#d7ad4b';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(350, 645); ctx.lineTo(1250, 645); ctx.stroke();
+
+                    let outcome = 'තරගය සමානයි';
+                    if (Number(myTotalScore) > Number(oppTotalScore)) outcome = 'ජයග්‍රාහකයා! 🎉';
+                    else if (Number(myTotalScore) < Number(oppTotalScore)) outcome = 'තරගය සාර්ථකව අවසන් කළා';
+                    ctx.fillStyle = '#087a5d';
+                    ctx.font = '700 43px "Noto Sans Sinhala", sans-serif';
+                    ctx.fillText(outcome, 800, 735);
+                    ctx.fillStyle = '#343957';
+                    ctx.font = '600 36px "Noto Sans Sinhala", sans-serif';
+                    ctx.fillText(`ලකුණු: ${myTotalScore}    |    ප්‍රතිවාදියා: ${oppTotalScore}`, 800, 825);
+                    ctx.fillStyle = '#667085';
+                    ctx.font = '400 27px "Noto Sans Sinhala", sans-serif';
+                    ctx.fillText(`කාමරය: ${String(roomName || '').slice(0, 35)}    •    දිනය: ${new Date().toLocaleDateString('si-LK')}`, 800, 910);
+                    ctx.fillStyle = '#9a7a32';
+                    ctx.font = '600 25px "Noto Sans Sinhala", sans-serif';
+                    ctx.fillText('සුභ පැතුම්! නැවතත් ක්‍රීඩා කරමු.', 800, 980);
+
+                    const link = document.createElement('a');
+                    link.download = `Game-Certificate-${safeName.replace(/[^\p{L}\p{N}_-]+/gu, '_')}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                } catch (error) {
+                    console.error('Certificate generation failed:', error);
+                    alert('සහතිකය සකස් කිරීමට නොහැකි විය. නැවත උත්සාහ කරන්න.');
+                } finally {
+                    if (button) { button.disabled = false; button.textContent = '🏅 සහතිකය රූපයක් ලෙස බාගන්න (PNG)'; }
+                }
+            };
+
+            // Clear password from the input after derivation; it is not stored or sent.
+            const passInput = document.getElementById('room-pass-input');
+            if (passInput) {
+                passInput.autocomplete = 'new-password';
+                passInput.maxLength = 128;
+                passInput.placeholder = 'අවම අකුරු 5ක් (Game සඳහා පමණක්)';
+            }
+
+            // Replace the previous password hint with an accurate explanation.
+            const passGroup = passInput && passInput.closest('.input-group');
+            if (passGroup && !document.getElementById('secure-password-hint')) {
+                const hint = document.createElement('small');
+                hint.id = 'secure-password-hint';
+                hint.style.cssText = 'display:block;margin-top:6px;color:#667085;line-height:1.5;font-size:.78rem';
+                hint.textContent = 'දෙදෙනාම එකම Game මුරපදය භාවිත කරන්න. පුද්ගලික ගිණුම් මුරපදයක් භාවිත නොකරන්න.';
+                passGroup.appendChild(hint);
+            }
+
+        })();
+
     </script>
 </body>
 </html>
