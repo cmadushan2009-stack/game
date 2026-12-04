@@ -1216,7 +1216,7 @@ header {
 
     <header>
         <div>
-            <h2 style="font-size: 1.1rem;">ගැහැණු •පිරිමි •මල් •පළතුරු (Created by Chamidu Madushan)</h2>
+            <h2 style="font-size: 1.1rem;">ගැහැණු • පිරිමි • මල් • පළතුරු</h2>
             <small id="room-display" style="opacity: 0.9;">MQTT සම්බන්ධතාවය</small>
         </div>
         <div class="status-badge" id="opponent-status-bar" style="display: none;">
@@ -1391,7 +1391,7 @@ header {
     </div>
 
     <script>
-        const ALL_LETTERS = ['අ', 'උ', 'ක', 'ග', 'ජ', 'ත', 'ද', 'න', 'ප', 'බ', 'ම', 'ර', 'ල', 'ව', 'ස', 'හ'];
+        const ALL_LETTERS = ['අ', 'ආ', 'ඉ', 'උ', 'එ', 'ක', 'ග', 'ච', 'ජ', 'ත', 'ද', 'න', 'ප', 'බ', 'ම', 'ය', 'ර', 'ල', 'ව', 'ස', 'හ'];
         const CATEGORIES = ['girl', 'boy', 'flower', 'fruit', 'animal', 'city'];
         
         const MQTT_BROKER = 'wss://broker.emqx.io:8084/mqtt';
@@ -1693,8 +1693,8 @@ header {
                     break;
 
                 case 'PLAYER_OK':
+                    // Privacy: this message confirms readiness only; it never carries typed answers.
                     oppPressedOK = true;
-                    oppAnswers = data.answers;
                     addSystemMessage(`${oppName} පිළිතුරු සම්පූර්ණ කර හරි (OK) එබුවා!`);
                     showNotification(`${oppName} පිළිතුරු අවසන් කළා!`);
                     
@@ -1928,7 +1928,7 @@ header {
             lockInputs();
             document.getElementById('ok-btn').innerText = 'ප්‍රතිවාදියා වෙනුවෙන් රැඳී සිටී...';
 
-            sendData({ type: 'PLAYER_OK', answers: myAns });
+            sendData({ type: 'PLAYER_OK', round: roundNumber });
 
             if (oppAnswers) {
                 calculateScores();
@@ -2343,7 +2343,7 @@ header {
             iPressedOK = true;
             lockInputs();
             document.getElementById('ok-btn').textContent = 'ඔබේ පිළිතුරු යවා ඇත ✓';
-            sendData({ type: 'PLAYER_OK', answers: myAns, round: roundNumber });
+            sendData({ type: 'PLAYER_OK', round: roundNumber });
             if (oppAnswers) {
                 endRound();
             } else if (timeLeft > 60) {
@@ -3711,8 +3711,12 @@ header {
                     roundDeadlineAt: safeNumber(roundDeadlineAt),
                     roundClockOwnerRole: roundClockOwnerRole || currentRole(),
                     timeLeft: safeNumber(timeLeft, 240),
-                    myAnswers: typeof getMyAnswers === 'function' ? getMyAnswers() : {},
-                    opponentAnswers: cloneObject(oppAnswers),
+                    // Never broadcast live input. Reveal answers through FINAL_ANSWERS only;
+                    // snapshots may include them only after the round has been scored.
+                    ...(roundScoredV2 ? {
+                        myAnswers: typeof getMyAnswers === 'function' ? getMyAnswers() : {},
+                        opponentAnswers: cloneObject(oppAnswers)
+                    } : {}),
                     myTotalScore: safeNumber(myTotalScore),
                     oppTotalScore: safeNumber(oppTotalScore),
                     iPressedOK: !!iPressedOK,
@@ -3772,12 +3776,14 @@ header {
                     }
                 }
 
-                if (state.myAnswers && typeof state.myAnswers === 'object') {
+                // Peer answers are shared in snapshots only after both players have reached scoring.
+                if (state.roundScored && state.myAnswers && typeof state.myAnswers === 'object') {
                     oppAnswers = cloneObject(state.myAnswers);
                     setOpponentAnswers(oppAnswers);
                 }
                 // If this browser's local cache was lost, the peer may still hold our submitted words.
-                if (state.roundNumber === roundNumber && state.opponentAnswers && typeof state.opponentAnswers === 'object') {
+                // Recover only after scoring, never while either player is still answering.
+                if (state.roundScored && state.roundNumber === roundNumber && state.opponentAnswers && typeof state.opponentAnswers === 'object') {
                     let localHasAnswers = false;
                     try { localHasAnswers = CATEGORIES.some(cat => String(getMyAnswers()[cat] || '').trim()); } catch (_) {}
                     const peerHasOurAnswers = CATEGORIES.some(cat => String(state.opponentAnswers[cat] || '').trim());
@@ -3977,9 +3983,9 @@ header {
 
             const oldHandleTyping = window.handleTyping;
             window.handleTyping = function() {
+                // Send only the typing indicator. Keep the actual text local until scoring.
                 oldHandleTyping();
                 saveLocalState();
-                scheduleStateSync();
             };
 
             const oldPressOK = window.pressOK;
@@ -4005,7 +4011,7 @@ header {
             // Persist text while typing even when the network is unavailable.
             CATEGORIES.forEach(cat => {
                 const el = document.getElementById(`in-${cat}`);
-                if (el) el.addEventListener('input', () => { saveLocalState(); scheduleStateSync(); });
+                if (el) el.addEventListener('input', () => { saveLocalState(); });
             });
 
             // Periodic local save + low-rate encrypted snapshot keeps both screens aligned.
