@@ -1693,7 +1693,9 @@ header {
                     break;
 
                 case 'PLAYER_OK':
-                    // Privacy: this message confirms readiness only; it never carries typed answers.
+                    if (data.round && data.round !== roundNumber) break;
+                    // PLAYER_OK is only a readiness signal. Answers are revealed
+                    // exclusively through FINAL_ANSWERS after both players finish.
                     oppPressedOK = true;
                     addSystemMessage(`${oppName} පිළිතුරු සම්පූර්ණ කර හරි (OK) එබුවා!`);
                     showNotification(`${oppName} පිළිතුරු අවසන් කළා!`);
@@ -3599,55 +3601,25 @@ header {
                 });
             }
 
-            function getRoundClockNow() {
-                const localRole = currentRole();
-                return roundClockOwnerRole && roundClockOwnerRole !== localRole
-                    ? Date.now() + (peerClockOffsetReady ? peerClockOffsetMs : 0)
-                    : Date.now();
-            }
-
-            // One player pressing OK must shorten the shared round deadline to
-            // at most 60 seconds. Always update the absolute deadline as well as
-            // the display, so the next timer tick cannot restore the old time.
-            function shortenRoundToOneMinute() {
-                if (!roundActive) return 0;
-                const clockNow = getRoundClockNow();
-                const oneMinuteDeadline = clockNow + 60000;
-                roundDeadlineAt = Number.isFinite(Number(roundDeadlineAt)) && Number(roundDeadlineAt) > 0
-                    ? Math.min(Number(roundDeadlineAt), oneMinuteDeadline)
-                    : oneMinuteDeadline;
-                timeLeft = Math.max(0, Math.ceil((roundDeadlineAt - clockNow) / 1000));
-                if (typeof updateTimerDisplay === 'function') updateTimerDisplay();
-                runAbsoluteCountdown();
-                saveLocalState();
-                return roundDeadlineAt;
-            }
-
             function runAbsoluteCountdown() {
                 if (timerInterval) clearInterval(timerInterval);
                 const tick = () => {
-                    if (!roundActive) {
-                        if (timerInterval) clearInterval(timerInterval);
-                        timerInterval = null;
-                        return;
-                    }
-                    if (!roundDeadlineAt) {
-                        roundDeadlineAt = getRoundClockNow() + Math.max(1, safeNumber(timeLeft, 240)) * 1000;
-                    }
-                    const clockNow = getRoundClockNow();
+                    if (!roundActive || !roundDeadlineAt) return;
+                    const localRole = currentRole();
+                    const clockNow = roundClockOwnerRole && roundClockOwnerRole !== localRole
+                        ? Date.now() + (peerClockOffsetReady ? peerClockOffsetMs : 0)
+                        : Date.now();
                     timeLeft = Math.max(0, Math.ceil((roundDeadlineAt - clockNow) / 1000));
                     if (typeof updateTimerDisplay === 'function') updateTimerDisplay();
                     if (timeLeft <= 0 && roundActive) {
                         timeLeft = 0;
                         if (typeof updateTimerDisplay === 'function') updateTimerDisplay();
-                        if (timerInterval) clearInterval(timerInterval);
-                        timerInterval = null;
                         endRound();
                         saveLocalState();
                     }
                 };
                 tick();
-                if (roundActive) timerInterval = setInterval(tick, 250);
+                timerInterval = setInterval(tick, 250);
             }
 
             function setRoundDeadline(deadline, ownerRole) {
@@ -3741,12 +3713,9 @@ header {
                     roundDeadlineAt: safeNumber(roundDeadlineAt),
                     roundClockOwnerRole: roundClockOwnerRole || currentRole(),
                     timeLeft: safeNumber(timeLeft, 240),
-                    // Never broadcast live input. Reveal answers through FINAL_ANSWERS only;
-                    // snapshots may include them only after the round has been scored.
-                    ...(roundScoredV2 ? {
-                        myAnswers: typeof getMyAnswers === 'function' ? getMyAnswers() : {},
-                        opponentAnswers: cloneObject(oppAnswers)
-                    } : {}),
+                    // Do not sync typed answers live. Reveal them only after scoring begins.
+                    myAnswers: roundScoredV2 && typeof getMyAnswers === 'function' ? getMyAnswers() : null,
+                    opponentAnswers: roundScoredV2 ? cloneObject(oppAnswers) : null,
                     myTotalScore: safeNumber(myTotalScore),
                     oppTotalScore: safeNumber(oppTotalScore),
                     iPressedOK: !!iPressedOK,
@@ -3795,15 +3764,8 @@ header {
                     usedLetters = Array.isArray(state.usedLetters) ? state.usedLetters.filter(x => ALL_LETTERS.includes(x)).slice(0, 21) : usedLetters;
                     currentLetter = ALL_LETTERS.includes(state.currentLetter) ? state.currentLetter : currentLetter;
                     nextTurnHost = !!state.nextTurnHost;
-                    // If this player has already pressed OK, do not let a slightly
-                    // delayed peer snapshot extend the locally shortened deadline.
-                    const sameActiveRound = roundActive && Number(state.roundNumber) === Number(roundNumber);
-                    const keepShortenedDeadline = sameActiveRound && iPressedOK && roundDeadlineAt > 0;
-                    const incomingDeadline = safeNumber(state.roundDeadlineAt, roundDeadlineAt);
                     roundActive = !!state.roundActive;
-                    roundDeadlineAt = keepShortenedDeadline && incomingDeadline > 0
-                        ? Math.min(roundDeadlineAt, incomingDeadline)
-                        : incomingDeadline;
+                    roundDeadlineAt = safeNumber(state.roundDeadlineAt, roundDeadlineAt);
                     roundClockOwnerRole = state.roundClockOwnerRole === 'host' || state.roundClockOwnerRole === 'guest' ? state.roundClockOwnerRole : 'host';
                     if (roundActive) {
                         const letterEl = document.getElementById('current-letter');
@@ -3813,13 +3775,13 @@ header {
                     }
                 }
 
-                // Peer answers are shared in snapshots only after both players have reached scoring.
+                // Never reveal or restore peer answer text until the round is scored.
                 if (state.roundScored && state.myAnswers && typeof state.myAnswers === 'object') {
                     oppAnswers = cloneObject(state.myAnswers);
                     setOpponentAnswers(oppAnswers);
                 }
-                // If this browser's local cache was lost, the peer may still hold our submitted words.
-                // Recover only after scoring, never while either player is still answering.
+                // If this browser's local cache was lost, recover our submitted words only
+                // after the scored reveal, never while either player is still answering.
                 if (state.roundScored && state.roundNumber === roundNumber && state.opponentAnswers && typeof state.opponentAnswers === 'object') {
                     let localHasAnswers = false;
                     try { localHasAnswers = CATEGORIES.some(cat => String(getMyAnswers()[cat] || '').trim()); } catch (_) {}
@@ -3899,6 +3861,7 @@ header {
             window.sendData = function(payload) {
                 if (!payload || typeof payload !== 'object') return;
                 const outgoing = { ...payload };
+                if (outgoing.type === 'PLAYER_OK') delete outgoing.answers;
                 if (outgoing.type === 'PING') outgoing.clockTs = Date.now();
                 if (outgoing.type === 'CONFIRM_START_ROUND') {
                     if (!pendingRoundDeadlineAt) pendingRoundDeadlineAt = Date.now() + 240000;
@@ -3912,9 +3875,15 @@ header {
                     outgoing.deadlineAt = roundDeadlineAt;
                     outgoing.clockOwnerRole = roundClockOwnerRole;
                 }
-                if (outgoing.type === 'PLAYER_OK' && roundActive && iPressedOK) {
-                    outgoing.deadlineAt = shortenRoundToOneMinute();
-                    outgoing.clockOwnerRole = roundClockOwnerRole || currentRole();
+                if (outgoing.type === 'PLAYER_OK') {
+                    if (roundActive && iPressedOK && timeLeft > 60) timeLeft = 60;
+                    if (roundActive && roundDeadlineAt) {
+                        const roleNow = roundClockOwnerRole === currentRole() ? Date.now() : Date.now() + (peerClockOffsetReady ? peerClockOffsetMs : 0);
+                        roundDeadlineAt = Math.min(roundDeadlineAt, roleNow + 60000);
+                        outgoing.deadlineAt = roundDeadlineAt;
+                        outgoing.clockOwnerRole = roundClockOwnerRole || currentRole();
+                        runAbsoluteCountdown();
+                    }
                 }
                 if (outgoing.type === 'FINAL_ANSWERS' && roundDeadlineAt) {
                     outgoing.deadlineAt = roundDeadlineAt;
@@ -3990,7 +3959,9 @@ header {
                 }
                 oldHandleIncomingData(data);
                 if (data.type === 'PLAYER_OK' && roundActive) {
-                    shortenRoundToOneMinute();
+                    const clockNow = roundClockOwnerRole === currentRole() ? Date.now() : Date.now() + (peerClockOffsetReady ? peerClockOffsetMs : 0);
+                    roundDeadlineAt = roundDeadlineAt ? Math.min(roundDeadlineAt, clockNow + 60000) : clockNow + 60000;
+                    runAbsoluteCountdown();
                 }
                 if (data.type === 'CONFIRM_CHANGE_LETTER' && roundActive) {
                     const deadline = pendingRoundDeadlineAt || Date.now() + 240000;
@@ -4012,15 +3983,19 @@ header {
 
             const oldHandleTyping = window.handleTyping;
             window.handleTyping = function() {
-                // Send only the typing indicator. Keep the actual text local until scoring.
                 oldHandleTyping();
+                // Typed words stay private on this device until the round ends.
                 saveLocalState();
             };
 
             const oldPressOK = window.pressOK;
             window.pressOK = function() {
                 oldPressOK();
-                if (roundActive && iPressedOK) shortenRoundToOneMinute();
+                if (roundActive && iPressedOK) {
+                    const clockNow = roundClockOwnerRole === currentRole() ? Date.now() : Date.now() + (peerClockOffsetReady ? peerClockOffsetMs : 0);
+                    roundDeadlineAt = roundDeadlineAt ? Math.min(roundDeadlineAt, clockNow + 60000) : clockNow + 60000;
+                    runAbsoluteCountdown();
+                }
                 saveLocalState();
                 scheduleStateSync();
             };
